@@ -58,6 +58,9 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const refetchProfile = useCallback(async () => {
     return refetchProfileQuery();
   }, [refetchProfileQuery]);
+  const refetchSessionSafe = useCallback(async () => {
+    return refetchSession();
+  }, [refetchSession]);
 
   const signOut = useCallback(async () => {
     setIsSigningOut(true);
@@ -91,6 +94,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       store: profile?.storeId ?? null,
       isSigningOut,
       refetchProfile,
+      refetchSession: refetchSessionSafe,
       signOut,
     }),
     [
@@ -102,6 +106,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
       profileQuery.error,
       isSigningOut,
       refetchProfile,
+      refetchSessionSafe,
       signOut,
     ]
   );

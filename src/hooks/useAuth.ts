@@ -21,6 +21,7 @@ export type AuthContextValue = {
   store: StoreRef | null;
   isSigningOut: boolean;
   refetchProfile: () => Promise<unknown>;
+  refetchSession: () => Promise<unknown>;
   signOut: () => Promise<void>;
 };
 
