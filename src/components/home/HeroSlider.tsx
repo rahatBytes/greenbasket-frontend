@@ -79,9 +79,14 @@ export default function HeroSlider() {
   }, [emblaApi, onSelect]);
 
   useEffect(() => {
-    if (reduceMotion) autoplay.stop();
-    else autoplay.play();
-  }, [reduceMotion, autoplay]);
+    if (!emblaApi) return;
+    const plugin = emblaApi.plugins?.().autoplay as
+      | { stop: () => void; play: () => void }
+      | undefined;
+    if (!plugin) return;
+    if (reduceMotion) plugin.stop();
+    else plugin.play();
+  }, [emblaApi, reduceMotion]);
 
   return (
     <section className="relative overflow-hidden border-b border-border/60 bg-linear-to-b from-secondary/70 via-background to-background">
