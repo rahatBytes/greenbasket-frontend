@@ -33,7 +33,7 @@ const themeScript = `(function(){try{var t=localStorage.getItem('gb-theme')||'sy
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={jakarta.variable}>
+    <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth" className={jakarta.variable}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

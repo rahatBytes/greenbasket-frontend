@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
@@ -80,7 +80,15 @@ const ROLE_LABEL: Record<Role, string> = {
   admin: 'Admin',
 };
 
-function SidebarContent({ role, pathname }: { role: Role; pathname: string }) {
+function SidebarContent({
+  role,
+  pathname,
+  inSheet = false,
+}: {
+  role: Role;
+  pathname: string;
+  inSheet?: boolean;
+}) {
   const items = NAV_BY_ROLE[role];
 
   return (
@@ -99,29 +107,44 @@ function SidebarContent({ role, pathname }: { role: Role; pathname: string }) {
             const active = item.exact
               ? pathname === item.href
               : pathname === item.href || pathname.startsWith(`${item.href}/`);
-            return (
+            const link = (
+              <Link
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={cn(
+                  'flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
+                  active
+                    ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-sm'
+                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                )}
+              >
+                <Icon className={cn('size-4.5', active && 'text-primary')} aria-hidden="true" />
+                {item.label}
+              </Link>
+            );
+            return inSheet ? (
               <SheetClose asChild key={item.href}>
-                <Link
-                  href={item.href}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors',
-                    active
-                      ? 'bg-sidebar-accent text-sidebar-accent-foreground shadow-sm'
-                      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-                  )}
-                >
-                  <Icon className={cn('size-4.5', active && 'text-primary')} aria-hidden="true" />
-                  {item.label}
-                </Link>
+                {link}
               </SheetClose>
+            ) : (
+              <Fragment key={item.href}>{link}</Fragment>
             );
           })}
         </nav>
 
         <Separator className="my-4" />
 
-        <SheetClose asChild>
+        {inSheet ? (
+          <SheetClose asChild>
+            <Link
+              href="/shop"
+              className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <Store className="size-4.5" aria-hidden="true" />
+              Browse storefront
+            </Link>
+          </SheetClose>
+        ) : (
           <Link
             href="/shop"
             className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -129,7 +152,7 @@ function SidebarContent({ role, pathname }: { role: Role; pathname: string }) {
             <Store className="size-4.5" aria-hidden="true" />
             Browse storefront
           </Link>
-        </SheetClose>
+        )}
       </div>
 
       <div className="p-3">
@@ -199,7 +222,7 @@ export default function DashboardShell({
                 <SheetHeader className="sr-only">
                   <SheetTitle>Dashboard menu</SheetTitle>
                 </SheetHeader>
-                <SidebarContent role={role} pathname={pathname} />
+                <SidebarContent role={role} pathname={pathname} inSheet />
               </SheetContent>
             </Sheet>
             <div className="flex items-center gap-2">
