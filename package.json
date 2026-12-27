@@ -17,6 +17,7 @@
     "cn": "^0.5.2",
     "embla-carousel": "^8.6.0",
     "embla-carousel-autoplay": "^8.6.0",
+    "embla-carousel-react": "^8.6.0",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "next": "16.5.3",

@@ -26,8 +26,8 @@ const FOOTER_LINKS: { title: string; links: { label: string; href: string }[] }[
     title: 'Support',
     links: [
       { label: 'Help Center', href: 'mailto:support@greenbasket.com' },
-      { label: 'Privacy Policy', href: '/#privacy' },
-      { label: 'Terms of Service', href: '/#terms' },
+      { label: 'Track My Order', href: '/dashboard/customer/orders' },
+      { label: 'My Cart', href: '/dashboard/customer/cart' },
       { label: 'Delivery Info', href: '/#how-it-works' },
     ],
   },

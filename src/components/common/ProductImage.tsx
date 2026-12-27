@@ -35,7 +35,7 @@ export default function ProductImage({
         role="img"
         aria-label={alt}
         className={cn(
-          'flex items-center justify-center bg-gradient-to-br from-secondary via-muted to-accent text-primary/40',
+          'flex items-center justify-center bg-linear-to-br from-secondary via-muted to-accent text-primary/40',
           className
         )}
       >
