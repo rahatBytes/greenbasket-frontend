@@ -25,7 +25,6 @@ import {
 import { authClient } from '@/lib/authClient';
 import api, { getApiError, getAuthErrorMessage } from '@/lib/axiosInstance';
 import { queryKeys } from '@/lib/queryKeys';
-import { getSafeCallbackUrl } from '@/lib/safeRedirect';
 import { useAuth } from '@/hooks/useAuth';
 import type { ApiEnvelope, UserProfile } from '@/types/api';
 
@@ -113,7 +112,16 @@ export default function RegisterForm() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { sessionUser, profile, isLoading, needsProfile, refetchSession } = useAuth();
-  const callbackUrl = getSafeCallbackUrl(searchParams.get('callbackUrl'));
+
+  const getLandingPath = (userProfile: UserProfile) => {
+    if (userProfile.role === 'manager') {
+      return userProfile.managerApprovalStatus === 'approved'
+        ? '/dashboard'
+        : '/dashboard/manager/pending-approval';
+    }
+    if (userProfile.role === 'admin') return '/dashboard/admin';
+    return '/';
+  };
 
   const [showPassword, setShowPassword] = useState(false);
   const [setupError, setSetupError] = useState<string | null>(null);
@@ -142,10 +150,11 @@ export default function RegisterForm() {
   const alreadyRegistered = !isLoading && Boolean(sessionUser) && Boolean(profile);
 
   useEffect(() => {
-    if (alreadyRegistered) {
-      router.replace('/dashboard');
+    if (alreadyRegistered && profile) {
+      router.replace(getLandingPath(profile));
     }
-  }, [alreadyRegistered, router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alreadyRegistered, profile, router]);
 
   useEffect(() => {
     if (isCompleting && sessionUser) {
@@ -163,19 +172,15 @@ export default function RegisterForm() {
     setSetupError(null);
     pendingPayload.current = payload;
     try {
-      await api.post<ApiEnvelope<UserProfile>>('/users/registration/complete', {
+      const response = await api.post<ApiEnvelope<UserProfile>>('/users/registration/complete', {
         role: payload.role,
         name: payload.name,
         photoURL: payload.photoURL || undefined,
       });
-      await authClient.signOut();
-      await refetchSession();
-      queryClient.removeQueries({ queryKey: queryKeys.profile });
-      toast.success('Registration successful. Please sign in to continue.');
-      const next = callbackUrl
-        ? `/login?registered=1&callbackUrl=${encodeURIComponent(callbackUrl)}`
-        : '/login?registered=1';
-      router.replace(next);
+      const completedProfile = response.data.data;
+      queryClient.setQueryData(queryKeys.profile, completedProfile);
+      toast.success('Registration complete. Welcome to GreenBasket!');
+      router.replace(getLandingPath(completedProfile));
       router.refresh();
     } catch (error) {
       const message = getApiError(error, 'We could not finish setting up your profile.');

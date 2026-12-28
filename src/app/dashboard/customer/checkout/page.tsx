@@ -43,7 +43,7 @@ const schema = z.object({
   deliveryAddress: z
     .string()
     .trim()
-    .min(10, 'Address must be at least 10 characters')
+    .min(5, 'Address must be at least 5 characters')
     .max(300, 'Address is too long'),
 });
 
@@ -79,6 +79,8 @@ export default function CheckoutPage() {
     formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
+    mode: 'onTouched',
+    reValidateMode: 'onChange',
     defaultValues: {
       customerName: profile?.name ?? '',
       contactNumber: profile?.phone ?? '',
@@ -105,7 +107,7 @@ export default function CheckoutPage() {
       const response = await api.post<ApiEnvelope<CheckoutResponse>>('/orders/checkout', {
         deliveryInfo: {
           customerName: values.customerName.trim(),
-          contactNumber: values.contactNumber.trim(),
+          contactNumber: values.contactNumber.trim().replace(/[\s-]/g, ''),
           deliveryAddress: values.deliveryAddress.trim(),
         },
         idempotencyKey,
