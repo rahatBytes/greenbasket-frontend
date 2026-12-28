@@ -3,11 +3,43 @@
 import Link from 'next/link';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { LogIn, RotateCcw, TriangleAlert } from 'lucide-react';
+import {
+  ClipboardList,
+  CreditCard,
+  LayoutDashboard,
+  LogIn,
+  Package,
+  PlusCircle,
+  ReceiptText,
+  RotateCcw,
+  ShoppingBag,
+  ShoppingCart,
+  Store,
+  TriangleAlert,
+  UserRound,
+  Users,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import ThinkingIndicator from '@/components/ai/ThinkingIndicator';
 import ProductSuggestion from '@/components/ai/ProductSuggestion';
 import type { ChatItem } from '@/components/ai/chatTypes';
+
+const ACTION_ICONS: Record<string, LucideIcon> = {
+  login: LogIn,
+  shop: ShoppingBag,
+  cart: ShoppingCart,
+  checkout: CreditCard,
+  orders: Package,
+  dashboard: LayoutDashboard,
+  store: Store,
+  'add-product': PlusCircle,
+  'manager-orders': ClipboardList,
+  managers: Users,
+  stores: Store,
+  transactions: ReceiptText,
+  profile: UserRound,
+};
 
 type ChatMessageProps = {
   item: ChatItem;
@@ -36,6 +68,7 @@ export default function ChatMessage({
 
   const isStreaming = item.status === 'streaming';
   const products = item.products ?? [];
+  const actions = item.actions?.length ? item.actions : item.action ? [item.action] : [];
 
   return (
     <div className="mr-auto w-fit max-w-[92%] space-y-2">
@@ -94,15 +127,28 @@ export default function ChatMessage({
         )}
       </div>
 
-      {item.action && item.status === 'complete' && (
-        <Link
-          href={item.action.href}
-          onClick={onNavigate}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#14532d] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
-        >
-          <LogIn className="size-3.5" aria-hidden="true" />
-          {item.action.label}
-        </Link>
+      {actions.length > 0 && item.status === 'complete' && (
+        <div className="flex flex-wrap gap-1.5">
+          {actions.map((action, index) => {
+            const Icon = ACTION_ICONS[action.type] ?? ShoppingBag;
+            const primary = index === 0 && (action.type === 'login' || action.type === 'checkout' || action.type === 'cart');
+            return (
+              <Link
+                key={`${item.id}-${action.type}-${action.href}`}
+                href={action.href}
+                onClick={onNavigate}
+                className={
+                  primary
+                    ? 'inline-flex items-center gap-1.5 rounded-xl bg-[#14532d] px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-[#166534] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90'
+                    : 'inline-flex items-center gap-1.5 rounded-xl border border-border/80 bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-sm transition-colors hover:border-primary/40 hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50'
+                }
+              >
+                <Icon className="size-3.5" aria-hidden="true" />
+                {action.label}
+              </Link>
+            );
+          })}
+        </div>
       )}
 
       {products.length > 0 && (

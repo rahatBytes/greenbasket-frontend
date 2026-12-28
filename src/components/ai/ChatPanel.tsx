@@ -187,15 +187,30 @@ export default function ChatPanel({ open, onClose }: ChatPanelProps) {
             updateAssistant((item) => ({ ...item, products: items }));
             break;
           }
+          case 'actions':
           case 'action': {
-            const raw = payload.action as Partial<ChatAction> | null | undefined;
-            if (raw && raw.type === 'login' && typeof raw.href === 'string' && raw.href.startsWith('/')) {
-              const action: ChatAction = {
-                type: 'login',
-                label: typeof raw.label === 'string' && raw.label ? raw.label : 'Sign in',
+            const rawList = Array.isArray(payload.actions)
+              ? (payload.actions as Partial<ChatAction>[])
+              : payload.action
+                ? [payload.action as Partial<ChatAction>]
+                : [];
+            const actions: ChatAction[] = rawList
+              .filter(
+                (raw): raw is ChatAction =>
+                  Boolean(raw) &&
+                  typeof raw.href === 'string' &&
+                  raw.href.startsWith('/') &&
+                  typeof raw.label === 'string' &&
+                  raw.label.trim().length > 0
+              )
+              .slice(0, 4)
+              .map((raw) => ({
+                type: typeof raw.type === 'string' && raw.type ? raw.type : 'link',
+                label: raw.label.trim(),
                 href: raw.href,
-              };
-              updateAssistant((item) => ({ ...item, action }));
+              }));
+            if (actions.length > 0) {
+              updateAssistant((item) => ({ ...item, actions, action: actions[0] }));
             }
             break;
           }

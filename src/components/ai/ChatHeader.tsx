@@ -4,8 +4,8 @@ import { Sparkles, X } from 'lucide-react';
 
 export default function ChatHeader({ onClose }: { onClose: () => void }) {
   return (
-    <div className="flex shrink-0 items-center gap-3 bg-[#14532d] px-4 py-3.5 text-green-50 dark:bg-[#0b2a19]">
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-lime">
+    <div className="flex shrink-0 items-center gap-3 bg-gradient-to-r from-[#14532d] via-[#166534] to-[#14532d] px-4 py-3.5 text-green-50 shadow-sm dark:from-[#0b2a19] dark:via-[#0f3320] dark:to-[#0b2a19]">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-white/10 text-lime ring-1 ring-white/10">
         <Sparkles className="size-5" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">

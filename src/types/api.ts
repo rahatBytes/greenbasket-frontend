@@ -288,12 +288,17 @@ export type CustomerAnalytics = {
 export type AiProduct = {
   productId: string;
   name: string;
+  category?: string;
   price: number;
+  regularPrice?: number;
+  discountedPrice?: number | null;
+  discountPercent?: number;
   unit: string;
   stock: number;
   storeName: string;
   url: string;
   image?: string;
+  description?: string;
 };
 
 export type ProductPayload = {

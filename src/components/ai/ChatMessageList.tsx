@@ -70,7 +70,7 @@ export default function ChatMessageList({
       aria-live="polite"
       aria-label="Conversation"
     >
-      <div className="mr-auto w-fit max-w-[92%] rounded-2xl rounded-bl-md bg-[#E7F3EC] px-3.5 py-2.5 text-sm leading-relaxed text-foreground dark:bg-secondary">
+      <div className="mr-auto w-fit max-w-[92%] rounded-2xl rounded-bl-md border border-primary/15 bg-gradient-to-br from-[#E7F3EC] to-[#F6FBF8] px-3.5 py-3 text-sm leading-relaxed text-foreground shadow-sm dark:from-secondary dark:to-secondary/60">
         {WELCOME_TEXT_BY_ROLE[role]}
       </div>
 
