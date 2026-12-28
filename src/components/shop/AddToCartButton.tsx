@@ -12,7 +12,7 @@ import { buildLoginUrl } from '@/lib/safeRedirect';
 import type { ApiEnvelope, Cart, Product } from '@/types/api';
 
 type AddToCartButtonProps = {
-  product: Pick<Product, '_id' | 'name' | 'stock'>;
+  product: Pick<Product, '_id' | 'name' | 'stock' | 'offerEnded'>;
   quantity?: number;
   label?: string;
   goToCart?: boolean;
@@ -35,6 +35,7 @@ export default function AddToCartButton({
   const queryClient = useQueryClient();
   const { sessionUser, role } = useAuth();
   const inStock = product.stock > 0;
+  const offerEnded = Boolean(product.offerEnded);
 
   const mutation = useMutation({
     mutationFn: async () => {
@@ -56,7 +57,7 @@ export default function AddToCartButton({
   });
 
   const handleClick = () => {
-    if (!inStock || mutation.isPending) return;
+    if (!inStock || offerEnded || mutation.isPending) return;
     if (!sessionUser) {
       router.push(buildLoginUrl(pathname));
       return;
@@ -74,7 +75,7 @@ export default function AddToCartButton({
       variant={variant}
       size={size}
       onClick={handleClick}
-      disabled={!inStock || mutation.isPending}
+      disabled={!inStock || offerEnded || mutation.isPending}
       className={className ?? 'h-12 rounded-xl px-6 text-sm font-semibold'}
     >
       {mutation.isPending ? (
@@ -82,7 +83,7 @@ export default function AddToCartButton({
       ) : (
         <ShoppingCart className="size-4" aria-hidden="true" />
       )}
-      {!inStock ? 'Out of Stock' : mutation.isPending ? 'Adding…' : label}
+      {offerEnded ? 'Offer ended' : !inStock ? 'Out of Stock' : mutation.isPending ? 'Adding…' : label}
     </Button>
   );
 }

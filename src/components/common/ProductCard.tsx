@@ -31,6 +31,7 @@ export default function ProductCard({ product, priority = false, className }: Pr
 
   const inStock = product.stock > 0;
   const hasDiscount = product.discountPercent > 0;
+  const offerEnded = Boolean(product.offerEnded);
 
   const addMutation = useMutation({
     mutationFn: async () => {
@@ -51,7 +52,7 @@ export default function ProductCard({ product, priority = false, className }: Pr
   });
 
   const handleAdd = () => {
-    if (!inStock || addMutation.isPending) return;
+    if (!inStock || offerEnded || addMutation.isPending) return;
     if (!sessionUser) {
       router.push(buildLoginUrl(pathname));
       return;
@@ -89,11 +90,15 @@ export default function ProductCard({ product, priority = false, className }: Pr
             {product.discountPercent}% OFF
           </span>
         )}
-        {!inStock && (
+        {offerEnded ? (
+          <span className="absolute left-3 top-3 rounded-full bg-foreground/80 px-2.5 py-1 text-[11px] font-semibold text-background">
+            Offer ended
+          </span>
+        ) : !inStock ? (
           <span className="absolute left-3 top-3 rounded-full bg-foreground/80 px-2.5 py-1 text-[11px] font-semibold text-background">
             Out of stock
           </span>
-        )}
+        ) : null}
       </Link>
 
       <div className="flex flex-1 flex-col p-4">
@@ -136,7 +141,7 @@ export default function ProductCard({ product, priority = false, className }: Pr
         <Button
           type="button"
           onClick={handleAdd}
-          disabled={!inStock || addMutation.isPending}
+          disabled={!inStock || offerEnded || addMutation.isPending}
           size="lg"
           className="mt-3 h-10 w-full rounded-xl text-sm font-semibold"
         >
@@ -145,7 +150,7 @@ export default function ProductCard({ product, priority = false, className }: Pr
           ) : (
             <ShoppingCart className="size-4" aria-hidden="true" />
           )}
-          {inStock ? 'Add to Cart' : 'Out of Stock'}
+          {offerEnded ? 'Offer ended' : inStock ? 'Add to Cart' : 'Out of Stock'}
         </Button>
       </div>
     </motion.article>

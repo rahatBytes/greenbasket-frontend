@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
+  AlertTriangle,
   ChevronRight,
   Clock,
   Home,
@@ -103,6 +104,7 @@ export default function ProductDetails({ productId }: { productId: string }) {
 
   const inStock = product.stock > 0;
   const hasDiscount = product.discountPercent > 0;
+  const offerEnded = Boolean(product.offerEnded);
   const maxQuantity = Math.max(1, Math.min(product.stock, 999));
   const lowStock = inStock && product.stock <= 5;
 
@@ -144,11 +146,15 @@ export default function ProductDetails({ productId }: { productId: string }) {
                 {product.discountPercent}% OFF
               </span>
             )}
-            {!inStock && (
+            {offerEnded ? (
+              <span className="absolute left-4 top-4 rounded-full bg-foreground/85 px-3 py-1 text-xs font-semibold text-background">
+                Offer Ended
+              </span>
+            ) : !inStock ? (
               <span className="absolute left-4 top-4 rounded-full bg-foreground/85 px-3 py-1 text-xs font-semibold text-background">
                 Out of Stock
               </span>
-            )}
+            ) : null}
           </div>
         </div>
 
@@ -207,7 +213,7 @@ export default function ProductDetails({ productId }: { productId: string }) {
               <button
                 type="button"
                 onClick={() => changeQuantity(quantity - 1)}
-                disabled={!inStock || quantity <= 1}
+                disabled={!inStock || offerEnded || quantity <= 1}
                 aria-label="Decrease quantity"
                 className="flex size-11 items-center justify-center rounded-l-xl text-foreground transition-colors hover:bg-muted disabled:opacity-40"
               >
@@ -219,7 +225,7 @@ export default function ProductDetails({ productId }: { productId: string }) {
               <button
                 type="button"
                 onClick={() => changeQuantity(quantity + 1)}
-                disabled={!inStock || quantity >= maxQuantity}
+                disabled={!inStock || offerEnded || quantity >= maxQuantity}
                 aria-label="Increase quantity"
                 className="flex size-11 items-center justify-center rounded-r-xl text-foreground transition-colors hover:bg-muted disabled:opacity-40"
               >
@@ -237,7 +243,14 @@ export default function ProductDetails({ productId }: { productId: string }) {
             />
           </div>
 
-          {inStock && quantity > 1 && (
+          {offerEnded && (
+            <p className="mt-3 inline-flex items-start gap-1.5 text-xs font-medium text-destructive">
+              <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              This product was part of an offer that has ended, so it cannot be bought right now.
+            </p>
+          )}
+
+          {!offerEnded && inStock && quantity > 1 && (
             <p className="mt-3 text-xs text-muted-foreground">
               Line total: <span className="font-semibold text-foreground">{formatBDT(product.unitPrice * quantity)}</span>{' '}
               for {quantity} × {product.unit}

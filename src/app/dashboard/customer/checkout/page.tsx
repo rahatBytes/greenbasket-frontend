@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   CreditCard,
@@ -162,6 +163,7 @@ export default function CheckoutPage() {
   const summary = cart?.summary ?? { subtotal: 0, deliveryCharge: 0, totalAmount: 0, storeCount: 0 };
   const items = groups.flatMap((group) => group.items);
   const busy = isSubmitting || redirecting || checkoutMutation.isPending;
+  const hasOfferEnded = items.some((item) => Boolean(item.offerEnded));
 
   if (groups.length === 0) {
     return (
@@ -215,6 +217,19 @@ export default function CheckoutPage() {
           })}
         </ol>
       </div>
+
+      {hasOfferEnded && (
+        <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-destructive/25 bg-destructive/5 p-4 text-sm text-destructive">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <p>
+            An item in your cart is from an offer that has ended.{' '}
+            <Link href="/dashboard/customer/cart" className="font-semibold underline underline-offset-4">
+              Remove it from your cart
+            </Link>{' '}
+            to continue.
+          </p>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-5">
@@ -398,7 +413,7 @@ export default function CheckoutPage() {
           <Button
             type="submit"
             size="lg"
-            disabled={busy || !selectedMethod}
+            disabled={busy || !selectedMethod || hasOfferEnded}
             className="mt-4 h-11 w-full rounded-xl text-sm font-semibold"
           >
             {busy ? (

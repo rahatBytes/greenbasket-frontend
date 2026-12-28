@@ -26,6 +26,7 @@ export default function ProductSuggestion({
   const [buying, setBuying] = useState(false);
   const canAddToCart = Boolean(sessionUser) && role === 'customer';
   const inStock = product.stock > 0;
+  const offerEnded = Boolean(product.offerEnded);
   const discountPercent =
     product.discountPercent && product.discountPercent > 0
       ? product.discountPercent
@@ -54,7 +55,7 @@ export default function ProductSuggestion({
   });
 
   const buyNow = async () => {
-    if (!inStock || !canAddToCart || buying || addMutation.isPending) return;
+    if (!inStock || offerEnded || !canAddToCart || buying || addMutation.isPending) return;
     setBuying(true);
     try {
       const cart = await addMutation.mutateAsync();
@@ -134,7 +135,15 @@ export default function ProductSuggestion({
       </div>
 
       <div className="mt-2 flex items-center gap-1.5">
-        {canAddToCart ? (
+        {offerEnded ? (
+          <button
+            type="button"
+            disabled
+            className="inline-flex h-8 flex-1 cursor-not-allowed items-center justify-center rounded-lg border border-border/80 bg-muted px-2 text-[11px] font-semibold text-muted-foreground opacity-70"
+          >
+            Offer ended
+          </button>
+        ) : canAddToCart ? (
           <>
             <button
               type="button"

@@ -84,7 +84,33 @@ export type Product = {
   unitPrice: number;
   discountPercent: number;
   isSpecialOffer: boolean;
+  offerEnded?: boolean;
   store?: { _id: string; name: string };
+};
+
+export type OfferStatus = 'upcoming' | 'active' | 'ended';
+
+export type Offer = {
+  _id: string;
+  title: string;
+  description?: string;
+  badgeText?: string;
+  startsAt: string;
+  endsAt: string;
+  status: OfferStatus;
+  maxDiscountPercent: number;
+  products: Product[];
+};
+
+export type AdminOffer = {
+  _id: string;
+  title: string;
+  description?: string;
+  badgeText?: string;
+  startsAt: string;
+  endsAt: string;
+  productIds: string[];
+  status: OfferStatus;
 };
 
 export type CategorySummary = {
@@ -122,6 +148,7 @@ export type CartItem = {
   lineTotal: number;
   stock: number;
   available: boolean;
+  offerEnded?: boolean;
 };
 
 export type CartGroup = {
@@ -299,6 +326,7 @@ export type AiProduct = {
   url: string;
   image?: string;
   description?: string;
+  offerEnded?: boolean;
 };
 
 export type ProductPayload = {

@@ -24,7 +24,6 @@ import EmptyState from '@/components/common/EmptyState';
 import { DetailSkeleton } from '@/components/common/SkeletonLoader';
 import { Button } from '@/components/ui/button';
 import type { ApiEnvelope, Cart, CartItem } from '@/types/api';
-import { cn } from '@/lib/utils';
 
 export default function CartPage() {
   const queryClient = useQueryClient();
@@ -87,6 +86,7 @@ export default function CartPage() {
   const groups = cart?.groups ?? [];
   const summary = cart?.summary ?? { subtotal: 0, deliveryCharge: 0, totalAmount: 0, storeCount: 0 };
   const itemCount = groups.reduce((sum, group) => sum + group.items.reduce((s, item) => s + item.quantity, 0), 0);
+  const hasOfferEnded = groups.some((group) => group.items.some((item) => Boolean(item.offerEnded)));
 
   if (groups.length === 0) {
     return (
@@ -121,6 +121,7 @@ export default function CartPage() {
   const renderItem = (item: CartItem) => {
     const pending = pendingProductId === item.productId;
     const linePending = pending;
+    const offerEnded = Boolean(item.offerEnded);
     return (
       <div key={item.productId} className="flex gap-3 p-4 sm:gap-4">
         <Link
@@ -145,12 +146,17 @@ export default function CartPage() {
                   <span className="ml-1.5 line-through">{formatBDT(item.regularPrice)}</span>
                 )}
               </p>
-              {!item.available && (
+              {offerEnded ? (
+                <p className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive">
+                  <AlertTriangle className="size-3" aria-hidden="true" />
+                  Offer ended — remove this item to checkout
+                </p>
+              ) : !item.available ? (
                 <p className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-destructive/10 px-2 py-0.5 text-[11px] font-semibold text-destructive">
                   <AlertTriangle className="size-3" aria-hidden="true" />
                   Only {item.stock} left — reduce quantity to checkout
                 </p>
-              )}
+              ) : null}
             </div>
 
             <button
@@ -173,7 +179,7 @@ export default function CartPage() {
               <button
                 type="button"
                 onClick={() => updateMutation.mutate({ productId: item.productId, quantity: item.quantity - 1 })}
-                disabled={linePending || item.quantity <= 1}
+                disabled={linePending || offerEnded || item.quantity <= 1}
                 aria-label={`Decrease ${item.name} quantity`}
                 className="flex size-8 items-center justify-center rounded-l-xl text-foreground transition-colors hover:bg-muted disabled:opacity-40"
               >
@@ -185,7 +191,7 @@ export default function CartPage() {
               <button
                 type="button"
                 onClick={() => updateMutation.mutate({ productId: item.productId, quantity: item.quantity + 1 })}
-                disabled={linePending || item.quantity >= item.stock || item.quantity >= 999}
+                disabled={linePending || offerEnded || item.quantity >= item.stock || item.quantity >= 999}
                 aria-label={`Increase ${item.name} quantity`}
                 className="flex size-8 items-center justify-center rounded-r-xl text-foreground transition-colors hover:bg-muted disabled:opacity-40"
               >
@@ -284,12 +290,29 @@ export default function CartPage() {
             Final total is confirmed by the server at checkout.
           </p>
 
-          <Button asChild size="lg" className={cn('mt-4 h-11 w-full rounded-xl text-sm font-semibold')}>
-            <Link href="/dashboard/customer/checkout">
-              Proceed to Checkout
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </Button>
+          {hasOfferEnded ? (
+            <>
+              <Button
+                type="button"
+                size="lg"
+                disabled
+                className="mt-4 h-11 w-full rounded-xl text-sm font-semibold"
+              >
+                Proceed to Checkout
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Button>
+              <p className="mt-2 text-xs font-medium text-destructive">
+                Remove items with an ended offer to continue.
+              </p>
+            </>
+          ) : (
+            <Button asChild size="lg" className="mt-4 h-11 w-full rounded-xl text-sm font-semibold">
+              <Link href="/dashboard/customer/checkout">
+                Proceed to Checkout
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </Button>
+          )}
 
           <p className="mt-3 flex items-start gap-1.5 text-xs text-muted-foreground">
             <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-primary" aria-hidden="true" />

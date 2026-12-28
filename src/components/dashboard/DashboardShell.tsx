@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  BadgePercent,
   ClipboardList,
   LayoutDashboard,
   LogOut,
@@ -71,6 +72,7 @@ const NAV_BY_ROLE: Record<Role, NavItem[]> = {
     { label: 'Overview', href: '/dashboard/admin', icon: LayoutDashboard, exact: true },
     { label: 'Managers', href: '/dashboard/admin/managers', icon: Users },
     { label: 'Stores', href: '/dashboard/admin/stores', icon: Store },
+    { label: 'Offers', href: '/dashboard/admin/offers', icon: BadgePercent },
     { label: 'Transactions', href: '/dashboard/admin/transactions', icon: ReceiptText },
     { label: 'Profile', href: '/dashboard/admin/profile', icon: UserRound },
   ],
