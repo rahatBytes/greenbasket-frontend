@@ -18,7 +18,6 @@ export type ChatItem = {
   content: string;
   products?: AiProduct[];
   actions?: ChatAction[];
-  action?: ChatAction;
   status: ChatItemStatus;
   errorMessage?: string;
   retryable?: boolean;
@@ -65,7 +64,6 @@ export const WELCOME_TEXT_BY_ROLE: Record<ChatRole, string> = {
 };
 
 export const QUICK_PROMPTS = QUICK_PROMPTS_BY_ROLE.guest;
-export const WELCOME_TEXT = WELCOME_TEXT_BY_ROLE.guest;
 
 export const MAX_MESSAGE_LENGTH = 500;
 

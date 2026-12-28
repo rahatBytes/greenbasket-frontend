@@ -144,9 +144,7 @@ export default function ChatPanel({ open, onClose }: ChatPanelProps) {
           // Non-JSON error body.
         }
         if (response.status === 429 || code === 'RATE_LIMITED') {
-          const retryAfter = Number(response.headers.get('Retry-After'));
-          const seconds = Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(600, Math.ceil(retryAfter)) : 60;
-          applyRateLimit(seconds, `Too many requests right now. Please try again in ${seconds} seconds.`);
+          applyRateLimit(Number(response.headers.get('Retry-After')));
           return;
         }
         throw new Error(serverMessage || 'The assistant is unavailable right now. Please try again.');
@@ -187,13 +185,10 @@ export default function ChatPanel({ open, onClose }: ChatPanelProps) {
             updateAssistant((item) => ({ ...item, products: items }));
             break;
           }
-          case 'actions':
-          case 'action': {
+          case 'actions': {
             const rawList = Array.isArray(payload.actions)
               ? (payload.actions as Partial<ChatAction>[])
-              : payload.action
-                ? [payload.action as Partial<ChatAction>]
-                : [];
+              : [];
             const actions: ChatAction[] = rawList
               .filter(
                 (raw): raw is ChatAction =>
@@ -210,7 +205,7 @@ export default function ChatPanel({ open, onClose }: ChatPanelProps) {
                 href: raw.href,
               }));
             if (actions.length > 0) {
-              updateAssistant((item) => ({ ...item, actions, action: actions[0] }));
+              updateAssistant((item) => ({ ...item, actions }));
             }
             break;
           }

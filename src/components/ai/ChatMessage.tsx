@@ -68,7 +68,7 @@ export default function ChatMessage({
 
   const isStreaming = item.status === 'streaming';
   const products = item.products ?? [];
-  const actions = item.actions?.length ? item.actions : item.action ? [item.action] : [];
+  const actions = item.actions ?? [];
 
   return (
     <div className="mr-auto w-fit max-w-[92%] space-y-2">
