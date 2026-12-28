@@ -1,4 +1,6 @@
-import type { AiProduct } from '@/types/api';
+import type { AiProduct, Role } from '@/types/api';
+
+export type ChatRole = Role | 'guest';
 
 export type ChatHistoryEntry = { role: 'user' | 'assistant'; content: string };
 
@@ -16,15 +18,46 @@ export type ChatItem = {
 
 export type ChatPhase = 'idle' | 'thinking' | 'searching' | 'streaming';
 
-export const QUICK_PROMPTS = [
-  'Weekly grocery list',
-  'Chicken biryani ingredients',
-  'Healthy breakfast',
-  'Under ৳500',
-] as const;
+export const QUICK_PROMPTS_BY_ROLE: Record<ChatRole, readonly string[]> = {
+  guest: [
+    'Weekly grocery list',
+    '৫০০ টাকার বাজার',
+    'Chicken biryani ingredients',
+    'How to create an account?',
+  ],
+  customer: [
+    'আমার অর্ডার স্ট্যাটাস',
+    'How to update my profile?',
+    '৫০০ টাকার বাজার',
+    'Weekly grocery list',
+  ],
+  manager: [
+    'আমার স্টোরের অর্ডার',
+    'Low stock products',
+    'Delivered sales summary',
+    'Pending orders',
+  ],
+  admin: [
+    'Platform overview',
+    'Pending approvals',
+    'Order status breakdown',
+    'Total revenue',
+  ],
+};
 
-export const WELCOME_TEXT =
-  'Hi! I can help with meal ideas, grocery lists and products available at GreenBasket.';
+export const WELCOME_TEXT_BY_ROLE: Record<ChatRole, string> = {
+  guest:
+    'Hi! Ask me for budget grocery lists, meal ideas or help using GreenBasket — in Bangla, English or Banglish.',
+  customer:
+    'Hi! Ask me about your orders, profile help or groceries under your budget — in Bangla, English or Banglish.',
+  manager:
+    'Hi! Ask me about your store orders, low stock or sales — in Bangla, English or Banglish.',
+  admin:
+    'Hi! Ask me about platform orders, revenue, stores or pending approvals — in Bangla, English or Banglish.',
+};
+
+export const QUICK_PROMPTS = QUICK_PROMPTS_BY_ROLE.guest;
+export const WELCOME_TEXT = WELCOME_TEXT_BY_ROLE.guest;
 
 export const MAX_MESSAGE_LENGTH = 500;
 

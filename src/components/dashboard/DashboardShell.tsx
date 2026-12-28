@@ -13,11 +13,13 @@ import {
   PackagePlus,
   ReceiptText,
   ShoppingCart,
+  Sparkles,
   Store,
   UserRound,
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import GroceryAssistant from '@/components/ai/GroceryAssistant';
 import Logo from '@/components/common/Logo';
 import ThemeToggle from '@/components/common/ThemeToggle';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -236,6 +238,15 @@ export default function DashboardShell({
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event('gb:open-ai'))}
+              className="inline-flex size-9 items-center justify-center rounded-xl text-foreground transition-colors hover:bg-muted"
+              aria-label="Open AI Assistant"
+              title="AI Assistant"
+            >
+              <Sparkles className="size-[18px] text-primary" aria-hidden="true" />
+            </button>
             {role === 'customer' && (
               <Link
                 href="/dashboard/customer/cart"
@@ -317,6 +328,7 @@ export default function DashboardShell({
 
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">{children}</main>
       </div>
+      <GroceryAssistant />
     </div>
   );
 }

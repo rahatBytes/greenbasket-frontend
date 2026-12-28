@@ -3,10 +3,17 @@
 import { useEffect, useRef } from 'react';
 import ChatMessage from '@/components/ai/ChatMessage';
 import QuickPrompts from '@/components/ai/QuickPrompts';
-import { WELCOME_TEXT, type ChatItem, type ChatPhase } from '@/components/ai/chatTypes';
+import {
+  QUICK_PROMPTS_BY_ROLE,
+  WELCOME_TEXT_BY_ROLE,
+  type ChatItem,
+  type ChatPhase,
+  type ChatRole,
+} from '@/components/ai/chatTypes';
 
 type ChatMessageListProps = {
   open: boolean;
+  role: ChatRole;
   messages: ChatItem[];
   phase: ChatPhase;
   onRetry: () => void;
@@ -18,6 +25,7 @@ type ChatMessageListProps = {
 
 export default function ChatMessageList({
   open,
+  role,
   messages,
   phase,
   onRetry,
@@ -63,10 +71,14 @@ export default function ChatMessageList({
       aria-label="Conversation"
     >
       <div className="mr-auto w-fit max-w-[92%] rounded-2xl rounded-bl-md bg-[#E7F3EC] px-3.5 py-2.5 text-sm leading-relaxed text-foreground dark:bg-secondary">
-        {WELCOME_TEXT}
+        {WELCOME_TEXT_BY_ROLE[role]}
       </div>
 
-      <QuickPrompts onSelect={onQuickPrompt} disabled={quickDisabled} />
+      <QuickPrompts
+        prompts={QUICK_PROMPTS_BY_ROLE[role]}
+        onSelect={onQuickPrompt}
+        disabled={quickDisabled}
+      />
 
       {messages.map((item, index) => (
         <ChatMessage

@@ -12,6 +12,7 @@ import {
   type ChatPhase,
 } from '@/components/ai/chatTypes';
 import type { AiProduct } from '@/types/api';
+import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
 
 type ChatPanelProps = {
@@ -24,6 +25,8 @@ function makeId(prefix: string): string {
 }
 
 export default function ChatPanel({ open, onClose }: ChatPanelProps) {
+  const { role } = useAuth();
+  const chatRole = role ?? 'guest';
   const [messages, setMessages] = useState<ChatItem[]>([]);
   const [input, setInput] = useState('');
   const [phase, setPhase] = useState<ChatPhase>('idle');
@@ -333,6 +336,7 @@ export default function ChatPanel({ open, onClose }: ChatPanelProps) {
 
       <ChatMessageList
         open={open}
+        role={chatRole}
         messages={messages}
         phase={phase}
         onRetry={retryLast}

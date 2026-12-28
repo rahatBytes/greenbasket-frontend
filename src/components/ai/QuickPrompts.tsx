@@ -5,13 +5,15 @@ import { QUICK_PROMPTS } from '@/components/ai/chatTypes';
 export default function QuickPrompts({
   onSelect,
   disabled = false,
+  prompts = QUICK_PROMPTS,
 }: {
   onSelect: (prompt: string) => void;
   disabled?: boolean;
+  prompts?: readonly string[];
 }) {
   return (
     <div className="flex flex-wrap gap-2" aria-label="Suggested questions">
-      {QUICK_PROMPTS.map((prompt) => (
+      {prompts.map((prompt) => (
         <button
           key={prompt}
           type="button"
