@@ -1,18 +1,20 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { AlertTriangle, Loader2, Store as StoreIcon } from 'lucide-react';
+import { AlertTriangle, ImagePlus, Loader2, Store as StoreIcon, Trash2, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import api, { getApiError, getApiErrorStatus } from '@/lib/axiosInstance';
+import { validateImageFile } from '@/lib/imageUpload';
 import { queryKeys } from '@/lib/queryKeys';
 import { useAuth } from '@/hooks/useAuth';
 import PageHeader from '@/components/dashboard/PageHeader';
 import EmptyState from '@/components/common/EmptyState';
+import ProductImage from '@/components/common/ProductImage';
 import { DetailSkeleton } from '@/components/common/SkeletonLoader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -30,13 +32,6 @@ const schema = z.object({
     .refine((value) => value === '' || /^[0-9+\-\s]{6,20}$/.test(value), {
       message: 'Use digits, spaces, + or - only (6–20 characters)',
     }),
-  coverImage: z
-    .string()
-    .trim()
-    .refine((value) => value === '' || /^https?:\/\/.+/i.test(value), {
-      message: 'Enter a valid image URL starting with http:// or https://',
-    })
-    .refine((value) => value.length <= 1000, { message: 'URL is too long' }),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -44,6 +39,11 @@ type FormValues = z.infer<typeof schema>;
 export default function StoreSetupPage() {
   const router = useRouter();
   const { managerApprovalStatus, refetchProfile } = useAuth();
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreview, setCoverPreview] = useState<string | null>(null);
+  const [removeCover, setRemoveCover] = useState(false);
+  const [coverError, setCoverError] = useState<string | null>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
 
   const storeQuery = useQuery({
     queryKey: queryKeys.myStore,
@@ -73,6 +73,12 @@ export default function StoreSetupPage() {
     }
   }, [managerApprovalStatus, store, router]);
 
+  useEffect(() => {
+    return () => {
+      if (coverPreview) URL.revokeObjectURL(coverPreview);
+    };
+  }, [coverPreview]);
+
   const {
     register,
     handleSubmit,
@@ -80,7 +86,7 @@ export default function StoreSetupPage() {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', description: '', address: '', phone: '', coverImage: '' },
+    defaultValues: { name: '', description: '', address: '', phone: '' },
   });
 
   useEffect(() => {
@@ -90,25 +96,56 @@ export default function StoreSetupPage() {
         description: store.description ?? '',
         address: store.address ?? '',
         phone: store.phone ?? '',
-        coverImage: store.coverImage ?? '',
       });
     }
   }, [store, reset]);
 
+  const clearCover = () => {
+    setCoverFile(null);
+    setCoverPreview(null);
+    setRemoveCover(false);
+    setCoverError(null);
+    if (coverInputRef.current) coverInputRef.current.value = '';
+  };
+
+  const handleCoverChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    if (!file) return;
+    const problem = validateImageFile(file);
+    if (problem) {
+      setCoverError(problem);
+      toast.error(problem);
+      event.target.value = '';
+      return;
+    }
+    setCoverError(null);
+    setRemoveCover(false);
+    setCoverFile(file);
+    setCoverPreview(URL.createObjectURL(file));
+  };
+
+  const handleRemoveCover = () => {
+    clearCover();
+    setRemoveCover(true);
+  };
+
+  const shownCover = coverPreview ?? (removeCover ? '' : (store?.coverImage ?? ''));
+
   const onSubmit = async (values: FormValues) => {
-    const payload = {
-      name: values.name.trim(),
-      description: values.description.trim(),
-      address: values.address.trim(),
-      phone: values.phone.trim(),
-      coverImage: values.coverImage.trim(),
-    };
+    const form = new FormData();
+    form.append('name', values.name.trim());
+    form.append('description', values.description.trim());
+    form.append('address', values.address.trim());
+    form.append('phone', values.phone.trim());
+    if (coverFile) form.append('image', coverFile);
+    else if (removeCover) form.append('coverImage', '');
+
     try {
       if (rejected) {
-        await api.patch<ApiEnvelope<Store>>('/stores/my-store', payload);
+        await api.patch<ApiEnvelope<Store>>('/stores/my-store', form);
         toast.success('Store resubmitted for approval');
       } else {
-        await api.post<ApiEnvelope<Store>>('/stores/my-store', payload);
+        await api.post<ApiEnvelope<Store>>('/stores/my-store', form);
         toast.success('Store submitted for approval');
       }
       await refetchProfile();
@@ -144,6 +181,8 @@ export default function StoreSetupPage() {
       />
     );
   }
+
+  const busy = isSubmitting;
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -243,22 +282,71 @@ export default function StoreSetupPage() {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="store-cover">Cover image URL (optional)</Label>
-            <Input
+            <Label htmlFor="store-cover">Cover image (optional)</Label>
+            <input
+              ref={coverInputRef}
               id="store-cover"
-              type="url"
-              placeholder="https://example.com/store-cover.jpg"
-              aria-invalid={Boolean(errors.coverImage)}
-              className="h-11 rounded-xl border-border/80 bg-background"
-              {...register('coverImage')}
+              type="file"
+              accept="image/*"
+              onChange={handleCoverChange}
+              disabled={busy}
+              className="sr-only"
             />
-            {errors.coverImage ? (
+            <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/40">
+              {shownCover ? (
+                <div className="relative h-36 w-full">
+                  <ProductImage
+                    src={shownCover}
+                    alt="Store cover preview"
+                    sizes="(max-width: 768px) 100vw, 640px"
+                    className="object-cover"
+                  />
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => coverInputRef.current?.click()}
+                  disabled={busy}
+                  className="flex h-36 w-full flex-col items-center justify-center gap-1 border-2 border-dashed border-transparent text-center transition-colors hover:border-primary/40 hover:bg-secondary/40"
+                >
+                  <ImagePlus className="size-7 text-muted-foreground" aria-hidden="true" />
+                  <span className="text-sm font-semibold text-foreground">Upload cover image</span>
+                  <span className="text-[11px] text-muted-foreground">JPG, PNG or WebP · up to 5 MB</span>
+                </button>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => coverInputRef.current?.click()}
+                className="h-9 rounded-lg"
+              >
+                <Upload className="size-3.5" aria-hidden="true" />
+                {shownCover ? 'Change cover' : 'Choose image'}
+              </Button>
+              {shownCover && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={handleRemoveCover}
+                  className="h-9 rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <Trash2 className="size-3.5" aria-hidden="true" />
+                  Remove
+                </Button>
+              )}
+              <span className="text-xs text-muted-foreground">
+                {coverFile ? `Selected: ${coverFile.name}` : 'Optional. Leave empty to use the default cover.'}
+              </span>
+            </div>
+            {coverError && (
               <p role="alert" className="text-xs font-medium text-destructive">
-                {errors.coverImage.message}
-              </p>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                Paste a direct image link. Leave it empty to use the default cover.
+                {coverError}
               </p>
             )}
           </div>

@@ -61,8 +61,4 @@ export function buildProductFormData(values: ProductFormValues): FormData {
   return form;
 }
 
-export function validateImageFile(file: File): string | null {
-  if (!file.type.startsWith('image/')) return 'Please choose an image file (JPG, PNG, WebP)';
-  if (file.size > 5 * 1024 * 1024) return 'Image must be 5 MB or smaller';
-  return null;
-}
+export { validateImageFile } from '@/lib/imageUpload';

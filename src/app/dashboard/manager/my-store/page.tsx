@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
   AlertTriangle,
+  ImagePlus,
   Loader2,
   Mail,
   MapPin,
@@ -19,12 +20,14 @@ import {
   Save,
   Store as StoreIcon,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import api, { getApiError } from '@/lib/axiosInstance';
 import { queryKeys } from '@/lib/queryKeys';
 import { LOW_STOCK_MAX } from '@/lib/constants';
 import { formatBDT } from '@/lib/format';
+import { validateImageFile } from '@/lib/imageUpload';
 import { useAuth } from '@/hooks/useAuth';
 import PageHeader from '@/components/dashboard/PageHeader';
 import StatusBadge from '@/components/common/StatusBadge';
@@ -69,12 +72,6 @@ const storeSchema = z.object({
     .refine((value) => value === '' || /^[0-9+\-\s]{6,20}$/.test(value), {
       message: 'Use digits, spaces, + or - only (6–20 characters)',
     }),
-  coverImage: z
-    .string()
-    .trim()
-    .refine((value) => value === '' || /^https?:\/\/.+/i.test(value), {
-      message: 'Enter a valid image URL starting with http:// or https://',
-    }),
 });
 
 type StoreFormValues = z.infer<typeof storeSchema>;
@@ -85,6 +82,11 @@ export default function MyStorePage() {
   const { managerApprovalStatus, store, refetchProfile } = useAuth();
   const [page, setPage] = useState(1);
   const [storeDialogOpen, setStoreDialogOpen] = useState(false);
+  const [storeImageFile, setStoreImageFile] = useState<File | null>(null);
+  const [storePreview, setStorePreview] = useState<string | null>(null);
+  const [storeRemoveCover, setStoreRemoveCover] = useState(false);
+  const [storeImageError, setStoreImageError] = useState<string | null>(null);
+  const storeFileInputRef = useRef<HTMLInputElement>(null);
   const [editProduct, setEditProduct] = useState<Product | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
 
@@ -136,8 +138,22 @@ export default function MyStorePage() {
     formState: { errors, isSubmitting },
   } = useForm<StoreFormValues>({
     resolver: zodResolver(storeSchema),
-    defaultValues: { name: '', description: '', address: '', phone: '', coverImage: '' },
+    defaultValues: { name: '', description: '', address: '', phone: '' },
   });
+
+  useEffect(() => {
+    return () => {
+      if (storePreview) URL.revokeObjectURL(storePreview);
+    };
+  }, [storePreview]);
+
+  const clearStoreCoverState = () => {
+    setStoreImageFile(null);
+    setStorePreview(null);
+    setStoreRemoveCover(false);
+    setStoreImageError(null);
+    if (storeFileInputRef.current) storeFileInputRef.current.value = '';
+  };
 
   const openStoreDialog = () => {
     const current = storeDetails;
@@ -146,24 +162,48 @@ export default function MyStorePage() {
       description: current?.description ?? '',
       address: current?.address ?? '',
       phone: current?.phone ?? '',
-      coverImage: current?.coverImage ?? '',
     });
+    clearStoreCoverState();
     setStoreDialogOpen(true);
   };
 
+  const handleStoreCoverChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    if (!file) return;
+    const problem = validateImageFile(file);
+    if (problem) {
+      setStoreImageError(problem);
+      toast.error(problem);
+      event.target.value = '';
+      return;
+    }
+    setStoreImageError(null);
+    setStoreRemoveCover(false);
+    setStoreImageFile(file);
+    setStorePreview(URL.createObjectURL(file));
+  };
+
+  const handleRemoveStoreCover = () => {
+    clearStoreCoverState();
+    setStoreRemoveCover(true);
+  };
+
+  const dialogCover = storePreview ?? (storeRemoveCover ? '' : (storeDetails?.coverImage ?? ''));
+
   const updateStoreMutation = useMutation({
-    mutationFn: async (values: StoreFormValues) =>
-      (
-        await api.patch<ApiEnvelope<Store>>('/stores/my-store', {
-          name: values.name.trim(),
-          description: values.description.trim(),
-          address: values.address.trim(),
-          phone: values.phone.trim(),
-          coverImage: values.coverImage.trim(),
-        })
-      ).data.data,
+    mutationFn: async (values: StoreFormValues) => {
+      const form = new FormData();
+      form.append('name', values.name.trim());
+      form.append('description', values.description.trim());
+      form.append('address', values.address.trim());
+      form.append('phone', values.phone.trim());
+      if (storeImageFile) form.append('image', storeImageFile);
+      else if (storeRemoveCover) form.append('coverImage', '');
+      return (await api.patch<ApiEnvelope<Store>>('/stores/my-store', form)).data.data;
+    },
     onSuccess: async () => {
       toast.success('Store updated');
+      clearStoreCoverState();
       setStoreDialogOpen(false);
       queryClient.invalidateQueries({ queryKey: queryKeys.myStore });
       await refetchProfile();
@@ -195,6 +235,11 @@ export default function MyStorePage() {
   const meta: Meta = productsQuery.data?.meta ?? { page, limit: LIMIT, total: 0, totalPages: 1 };
   const shownStore = storeDetails;
   const storeBusy = isSubmitting || updateStoreMutation.isPending;
+  const closeStoreDialog = () => {
+    if (storeBusy) return;
+    setStoreDialogOpen(false);
+    clearStoreCoverState();
+  };
 
   return (
     <div>
@@ -418,7 +463,7 @@ export default function MyStorePage() {
         )}
       </section>
 
-      <Dialog open={storeDialogOpen} onOpenChange={(open) => (!storeBusy ? setStoreDialogOpen(open) : undefined)}>
+      <Dialog open={storeDialogOpen} onOpenChange={(open) => (open ? setStoreDialogOpen(true) : closeStoreDialog())}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Edit store</DialogTitle>
@@ -477,18 +522,75 @@ export default function MyStorePage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="my-store-cover">Cover image URL</Label>
-              <Input
+              <Label htmlFor="my-store-cover">Cover image</Label>
+              <input
+                ref={storeFileInputRef}
                 id="my-store-cover"
-                type="url"
-                placeholder="https://example.com/store-cover.jpg"
-                className="h-10 rounded-xl border-border/80 bg-background"
-                {...register('coverImage')}
+                type="file"
+                accept="image/*"
+                onChange={handleStoreCoverChange}
+                disabled={storeBusy}
+                className="sr-only"
               />
-              {errors.coverImage ? (
-                <p role="alert" className="text-xs font-medium text-destructive">{errors.coverImage.message}</p>
+              <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/40">
+                {dialogCover ? (
+                  <div className="relative h-32 w-full">
+                    <ProductImage
+                      src={dialogCover}
+                      alt="Store cover preview"
+                      sizes="(max-width: 640px) 100vw, 512px"
+                      className="object-cover"
+                    />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => storeFileInputRef.current?.click()}
+                    disabled={storeBusy}
+                    className="flex h-32 w-full flex-col items-center justify-center gap-1 border-2 border-dashed border-transparent text-center transition-colors hover:border-primary/40 hover:bg-secondary/40"
+                  >
+                    <ImagePlus className="size-6 text-muted-foreground" aria-hidden="true" />
+                    <span className="text-sm font-semibold text-foreground">Upload cover image</span>
+                    <span className="text-[11px] text-muted-foreground">JPG, PNG or WebP · up to 5 MB</span>
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={storeBusy}
+                  onClick={() => storeFileInputRef.current?.click()}
+                  className="h-9 rounded-lg"
+                >
+                  <Upload className="size-3.5" aria-hidden="true" />
+                  {dialogCover ? 'Change cover' : 'Choose image'}
+                </Button>
+                {dialogCover && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={storeBusy}
+                    onClick={handleRemoveStoreCover}
+                    className="h-9 rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <Trash2 className="size-3.5" aria-hidden="true" />
+                    Remove
+                  </Button>
+                )}
+              </div>
+              {storeImageError ? (
+                <p role="alert" className="text-xs font-medium text-destructive">
+                  {storeImageError}
+                </p>
               ) : (
-                <p className="text-xs text-muted-foreground">Paste a direct image link. Leave empty to remove the cover.</p>
+                <p className="text-xs text-muted-foreground">
+                  {storeImageFile
+                    ? `Selected: ${storeImageFile.name} — save changes to upload it.`
+                    : 'Upload a cover image customers see on your store. Leave empty to use the default cover.'}
+                </p>
               )}
             </div>
 
@@ -496,7 +598,7 @@ export default function MyStorePage() {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setStoreDialogOpen(false)}
+                onClick={closeStoreDialog}
                 disabled={storeBusy}
                 className="rounded-xl"
               >
