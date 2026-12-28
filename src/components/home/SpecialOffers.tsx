@@ -108,8 +108,8 @@ export default function SpecialOffers() {
           />
         ) : (
           <div className="grid gap-5 lg:grid-cols-[0.85fr_2fr]">
-            <Reveal className="h-full">
-              <div className="relative flex h-full min-h-[300px] flex-col justify-between overflow-hidden rounded-3xl bg-[#14532d] p-7 text-green-50 shadow-lg shadow-primary/15 dark:bg-[#0c2517]">
+            <Reveal className="lg:sticky lg:top-24 lg:self-start">
+              <div className="relative flex min-h-[300px] flex-col justify-between overflow-hidden rounded-3xl bg-[#14532d] p-7 text-green-50 shadow-lg shadow-primary/15 dark:bg-[#0c2517]">
                 <div className="pointer-events-none absolute -right-16 -top-16 size-52 rounded-full bg-lime/25 blur-2xl" aria-hidden="true" />
                 <div className="pointer-events-none absolute -bottom-20 -left-10 size-48 rounded-full bg-promo/25 blur-2xl" aria-hidden="true" />
 
