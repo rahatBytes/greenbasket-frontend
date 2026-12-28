@@ -1,18 +1,21 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import ChatHeader from '@/components/ai/ChatHeader';
 import ChatMessageList from '@/components/ai/ChatMessageList';
 import ChatComposer from '@/components/ai/ChatComposer';
 import {
   MAX_MESSAGE_LENGTH,
   parseSseFrame,
+  type ChatAction,
   type ChatHistoryEntry,
   type ChatItem,
   type ChatPhase,
 } from '@/components/ai/chatTypes';
 import type { AiProduct } from '@/types/api';
 import { useAuth } from '@/hooks/useAuth';
+import { queryKeys } from '@/lib/queryKeys';
 import { cn } from '@/lib/utils';
 
 type ChatPanelProps = {
@@ -25,6 +28,7 @@ function makeId(prefix: string): string {
 }
 
 export default function ChatPanel({ open, onClose }: ChatPanelProps) {
+  const queryClient = useQueryClient();
   const { role } = useAuth();
   const chatRole = role ?? 'guest';
   const [messages, setMessages] = useState<ChatItem[]>([]);
@@ -183,6 +187,24 @@ export default function ChatPanel({ open, onClose }: ChatPanelProps) {
             updateAssistant((item) => ({ ...item, products: items }));
             break;
           }
+          case 'action': {
+            const raw = payload.action as Partial<ChatAction> | null | undefined;
+            if (raw && raw.type === 'login' && typeof raw.href === 'string' && raw.href.startsWith('/')) {
+              const action: ChatAction = {
+                type: 'login',
+                label: typeof raw.label === 'string' && raw.label ? raw.label : 'Sign in',
+                href: raw.href,
+              };
+              updateAssistant((item) => ({ ...item, action }));
+            }
+            break;
+          }
+          case 'cart_updated': {
+            if (payload.updated) {
+              void queryClient.invalidateQueries({ queryKey: queryKeys.cart });
+            }
+            break;
+          }
           case 'delta': {
             const text = typeof payload.text === 'string' ? payload.text : '';
             if (text) {
@@ -280,7 +302,7 @@ export default function ChatPanel({ open, onClose }: ChatPanelProps) {
       if (abortRef.current === controller) abortRef.current = null;
       setPhase('idle');
     }
-  }, []);
+  }, [queryClient]);
 
   const sendMessage = useCallback(
     (raw: string) => {

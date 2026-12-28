@@ -48,8 +48,8 @@ export default function ProductSuggestion({
         onClick={onNavigate}
         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
       >
-        <span className="relative block size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
-          <ProductImage src={product.image} alt={product.name} sizes="44px" className="object-cover" />
+        <span className="relative block size-12 shrink-0 overflow-hidden rounded-lg bg-muted">
+          <ProductImage src={product.image} alt={product.name} sizes="48px" className="object-cover" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold leading-snug text-foreground">

@@ -6,11 +6,18 @@ export type ChatHistoryEntry = { role: 'user' | 'assistant'; content: string };
 
 export type ChatItemStatus = 'complete' | 'streaming' | 'error' | 'stopped';
 
+export type ChatAction = {
+  type: 'login';
+  label: string;
+  href: string;
+};
+
 export type ChatItem = {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   products?: AiProduct[];
+  action?: ChatAction;
   status: ChatItemStatus;
   errorMessage?: string;
   retryable?: boolean;
