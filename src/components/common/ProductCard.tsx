@@ -54,6 +54,7 @@ export default function ProductCard({ product, priority = false, className }: Pr
   const handleAdd = () => {
     if (!inStock || offerEnded || addMutation.isPending) return;
     if (!sessionUser) {
+      toast.info('Please sign in to add items to your cart');
       router.push(buildLoginUrl(pathname));
       return;
     }

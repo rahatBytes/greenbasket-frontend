@@ -276,11 +276,20 @@ export type AdminAnalytics = {
     totalStores: number;
     pendingStores: number;
     totalProducts: number;
+    lowStockProducts: number;
   };
   charts: {
     monthlyRevenue: { month: string; revenue: number }[];
     orderStatusBreakdown: { status: OrderStatus; count: number }[];
     recentTransactions: Transaction[];
+    lowStockProducts: {
+      _id: string;
+      name: string;
+      storeName: string;
+      unit: string;
+      category: string;
+      stock: number;
+    }[];
   };
 };
 

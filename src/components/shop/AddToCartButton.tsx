@@ -59,6 +59,7 @@ export default function AddToCartButton({
   const handleClick = () => {
     if (!inStock || offerEnded || mutation.isPending) return;
     if (!sessionUser) {
+      toast.info('Please sign in to add items to your cart');
       router.push(buildLoginUrl(pathname));
       return;
     }

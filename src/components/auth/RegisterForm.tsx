@@ -24,14 +24,27 @@ import {
 } from '@/components/ui/select';
 import { authClient } from '@/lib/authClient';
 import api, { getApiError, getAuthErrorMessage } from '@/lib/axiosInstance';
+import { getSafeCallbackUrl } from '@/lib/safeRedirect';
 import { queryKeys } from '@/lib/queryKeys';
 import { useAuth } from '@/hooks/useAuth';
 import type { ApiEnvelope, UserProfile } from '@/types/api';
+
+const optionalPhone = z
+  .string()
+  .trim()
+  .refine((value) => value === '' || /^01[3-9]\d{8}$/.test(value.replace(/[\s-]/g, '')), {
+    message: 'Enter a valid 11-digit mobile number (e.g. 01712345678)',
+  })
+  .optional();
+
+const optionalAddress = z.string().trim().max(300, 'Address is too long').optional();
 
 const registerSchema = z
   .object({
     name: z.string().trim().min(2, 'Name must be at least 2 characters').max(80, 'Name is too long'),
     email: z.string().trim().min(1, 'Email is required').email('Enter a valid email address'),
+    phone: optionalPhone,
+    address: optionalAddress,
     photoURL: z
       .string()
       .trim()
@@ -54,6 +67,8 @@ const registerSchema = z
 
 const completeSchema = z.object({
   name: z.string().trim().min(2, 'Name must be at least 2 characters').max(80, 'Name is too long'),
+  phone: optionalPhone,
+  address: optionalAddress,
   photoURL: z
     .string()
     .trim()
@@ -112,8 +127,10 @@ export default function RegisterForm() {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const { sessionUser, profile, isLoading, needsProfile, refetchSession } = useAuth();
+  const callbackUrl = getSafeCallbackUrl(searchParams.get('callbackUrl'));
 
   const getLandingPath = (userProfile: UserProfile) => {
+    if (callbackUrl) return callbackUrl;
     if (userProfile.role === 'manager') {
       return userProfile.managerApprovalStatus === 'approved'
         ? '/dashboard'
@@ -125,13 +142,22 @@ export default function RegisterForm() {
 
   const [showPassword, setShowPassword] = useState(false);
   const [setupError, setSetupError] = useState<string | null>(null);
-  const pendingPayload = useRef<{ role: Role; name: string; photoURL?: string } | null>(null);
+  const [finishing, setFinishing] = useState(false);
+  const pendingPayload = useRef<{
+    role: Role;
+    name: string;
+    photoURL?: string;
+    phone?: string;
+    address?: string;
+  } | null>(null);
 
   const registerForm = useForm<RegisterValues>({
     resolver: zodResolver(registerSchema),
     defaultValues: {
       name: '',
       email: '',
+      phone: '',
+      address: '',
       photoURL: '',
       role: 'customer',
       password: '',
@@ -139,11 +165,6 @@ export default function RegisterForm() {
     },
   });
   const registerPassword = useWatch({ control: registerForm.control, name: 'password' });
-
-  const completeForm = useForm<CompleteValues>({
-    resolver: zodResolver(completeSchema),
-    defaultValues: { name: '', photoURL: '', role: 'customer' },
-  });
 
   const isCompleting = Boolean(sessionUser) && needsProfile;
   const sessionMissingForComplete = !isLoading && !sessionUser && searchParams.get('complete') === '1';
@@ -156,26 +177,23 @@ export default function RegisterForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alreadyRegistered, profile, router]);
 
-  useEffect(() => {
-    if (isCompleting && sessionUser) {
-      completeForm.reset({
-        name: sessionUser.name || '',
-        photoURL: '',
-        role: 'customer',
-      });
-    }
-    // Only prefill when switching into completion mode.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isCompleting]);
-
-  const finishRegistration = async (payload: { role: Role; name: string; photoURL?: string }) => {
+  const finishRegistration = async (payload: {
+    role: Role;
+    name: string;
+    photoURL?: string;
+    phone?: string;
+    address?: string;
+  }) => {
     setSetupError(null);
+    setFinishing(true);
     pendingPayload.current = payload;
     try {
       const response = await api.post<ApiEnvelope<UserProfile>>('/users/registration/complete', {
         role: payload.role,
         name: payload.name,
         photoURL: payload.photoURL || undefined,
+        phone: payload.phone?.trim().replace(/[\s-]/g, '') || undefined,
+        address: payload.address?.trim() || undefined,
       });
       const completedProfile = response.data.data;
       queryClient.setQueryData(queryKeys.profile, completedProfile);
@@ -186,6 +204,8 @@ export default function RegisterForm() {
       const message = getApiError(error, 'We could not finish setting up your profile.');
       setSetupError(message);
       toast.error(message);
+    } finally {
+      setFinishing(false);
     }
   };
 
@@ -207,6 +227,8 @@ export default function RegisterForm() {
         role: values.role,
         name: values.name.trim(),
         photoURL: values.photoURL?.trim() || undefined,
+        phone: values.phone,
+        address: values.address,
       });
     } catch (error) {
       toast.error(getAuthErrorMessage(error, 'Could not create your account. Please try again.'));
@@ -218,6 +240,8 @@ export default function RegisterForm() {
       role: values.role,
       name: values.name.trim(),
       photoURL: values.photoURL?.trim() || undefined,
+      phone: values.phone,
+      address: values.address,
     });
   };
 
@@ -255,85 +279,19 @@ export default function RegisterForm() {
   }
 
   if (isCompleting) {
-    const submitting = completeForm.formState.isSubmitting;
     return (
-      <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-xl shadow-primary/5 sm:p-8">
-        <span className="inline-flex size-11 items-center justify-center rounded-2xl bg-secondary text-primary">
-          <UserPlus className="size-5" aria-hidden="true" />
-        </span>
-        <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground">Finish your registration</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Signed in as <span className="font-medium text-foreground">{sessionUser?.email}</span>. Choose how you
-          want to use GreenBasket.
-        </p>
-
-        {setupError && (
-          <div className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive" role="alert">
-            <p className="font-semibold">Profile setup needs another try</p>
-            <p className="mt-1">{setupError}</p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void retrySetup()}
-              disabled={submitting}
-              className="mt-2 h-8 rounded-lg bg-card"
-            >
-              {submitting ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
-              Retry setup
-            </Button>
-          </div>
-        )}
-
-        <form onSubmit={completeForm.handleSubmit(onComplete)} className="mt-5 space-y-4" noValidate>
-          <div className="space-y-1.5">
-            <Label htmlFor="complete-name">Full name</Label>
-            <Input
-              id="complete-name"
-              autoComplete="name"
-              aria-invalid={Boolean(completeForm.formState.errors.name)}
-              className="h-11 rounded-xl border-border/80 bg-background"
-              {...completeForm.register('name')}
-            />
-            <FieldError message={completeForm.formState.errors.name?.message} />
-          </div>
-
-          <Controller
-            control={completeForm.control}
-            name="role"
-            render={({ field }) => (
-              <RoleSelect id="complete-role" value={field.value} onChange={field.onChange} />
-            )}
-          />
-
-          <div className="space-y-1.5">
-            <Label htmlFor="complete-photo">Photo URL (optional)</Label>
-            <Input
-              id="complete-photo"
-              type="url"
-              placeholder="https://example.com/photo.jpg"
-              aria-invalid={Boolean(completeForm.formState.errors.photoURL)}
-              className="h-11 rounded-xl border-border/80 bg-background"
-              {...completeForm.register('photoURL')}
-            />
-            <FieldError message={completeForm.formState.errors.photoURL?.message} />
-          </div>
-
-          <Button
-            type="submit"
-            size="lg"
-            disabled={submitting}
-            className="h-11 w-full rounded-xl text-sm font-semibold"
-          >
-            {submitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
-            {submitting ? 'Completing setup…' : 'Complete registration'}
-          </Button>
-        </form>
-      </div>
+      <CompleteRegistrationForm
+        sessionEmail={sessionUser?.email ?? ''}
+        defaultName={sessionUser?.name ?? ''}
+        setupError={setupError}
+        submitting={finishing}
+        onRetry={() => void retrySetup()}
+        onComplete={onComplete}
+      />
     );
   }
 
-  const registering = registerForm.formState.isSubmitting;
+  const registering = registerForm.formState.isSubmitting || finishing;
 
   return (
     <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-xl shadow-primary/5 sm:p-8">
@@ -400,6 +358,40 @@ export default function RegisterForm() {
             <RoleSelect id="register-role" value={field.value} onChange={field.onChange} />
           )}
         />
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="register-phone">Phone number (optional)</Label>
+            <Input
+              id="register-phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              placeholder="01712345678"
+              aria-invalid={Boolean(registerForm.formState.errors.phone)}
+              aria-describedby="register-phone-hint"
+              className="h-11 rounded-xl border-border/80 bg-background"
+              {...registerForm.register('phone')}
+            />
+            <p id="register-phone-hint" className="text-xs text-muted-foreground">
+              11 digits, starting with 01. Used to prefill checkout.
+            </p>
+            <FieldError message={registerForm.formState.errors.phone?.message} />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="register-address">Delivery address (optional)</Label>
+            <Input
+              id="register-address"
+              autoComplete="street-address"
+              placeholder="House, road, area, city"
+              aria-invalid={Boolean(registerForm.formState.errors.address)}
+              className="h-11 rounded-xl border-border/80 bg-background"
+              {...registerForm.register('address')}
+            />
+            <FieldError message={registerForm.formState.errors.address?.message} />
+          </div>
+        </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="register-photo">Photo URL (optional)</Label>
@@ -482,6 +474,141 @@ export default function RegisterForm() {
           Sign in
         </Link>
       </p>
+    </div>
+  );
+}
+
+function CompleteRegistrationForm({
+  sessionEmail,
+  defaultName,
+  setupError,
+  submitting,
+  onRetry,
+  onComplete,
+}: {
+  sessionEmail: string;
+  defaultName: string;
+  setupError: string | null;
+  submitting: boolean;
+  onRetry: () => void;
+  onComplete: (values: CompleteValues) => Promise<void>;
+}) {
+  const completeForm = useForm<CompleteValues>({
+    resolver: zodResolver(completeSchema),
+    defaultValues: {
+      name: defaultName,
+      phone: '',
+      address: '',
+      photoURL: '',
+      role: 'customer',
+    },
+  });
+
+  return (
+    <div className="rounded-3xl border border-border/80 bg-card p-6 shadow-xl shadow-primary/5 sm:p-8">
+      <span className="inline-flex size-11 items-center justify-center rounded-2xl bg-secondary text-primary">
+        <UserPlus className="size-5" aria-hidden="true" />
+      </span>
+      <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground">Finish your registration</h1>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Signed in as <span className="font-medium text-foreground">{sessionEmail}</span>. Choose how you
+        want to use GreenBasket.
+      </p>
+
+      {setupError && (
+        <div className="mt-4 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive" role="alert">
+          <p className="font-semibold">Profile setup needs another try</p>
+          <p className="mt-1">{setupError}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onRetry}
+            disabled={submitting}
+            className="mt-2 h-8 rounded-lg bg-card"
+          >
+            {submitting ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+            Retry setup
+          </Button>
+        </div>
+      )}
+
+      <form onSubmit={completeForm.handleSubmit(onComplete)} className="mt-5 space-y-4" noValidate>
+        <div className="space-y-1.5">
+          <Label htmlFor="complete-name">Full name</Label>
+          <Input
+            id="complete-name"
+            autoComplete="name"
+            aria-invalid={Boolean(completeForm.formState.errors.name)}
+            className="h-11 rounded-xl border-border/80 bg-background"
+            {...completeForm.register('name')}
+          />
+          <FieldError message={completeForm.formState.errors.name?.message} />
+        </div>
+
+        <Controller
+          control={completeForm.control}
+          name="role"
+          render={({ field }) => (
+            <RoleSelect id="complete-role" value={field.value} onChange={field.onChange} />
+          )}
+        />
+
+        <div className="space-y-1.5">
+          <Label htmlFor="complete-phone">Phone number (optional)</Label>
+          <Input
+            id="complete-phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="01712345678"
+            aria-invalid={Boolean(completeForm.formState.errors.phone)}
+            aria-describedby="complete-phone-hint"
+            className="h-11 rounded-xl border-border/80 bg-background"
+            {...completeForm.register('phone')}
+          />
+          <p id="complete-phone-hint" className="text-xs text-muted-foreground">
+            11 digits, starting with 01. Used to prefill checkout.
+          </p>
+          <FieldError message={completeForm.formState.errors.phone?.message} />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="complete-address">Delivery address (optional)</Label>
+          <Input
+            id="complete-address"
+            autoComplete="street-address"
+            placeholder="House, road, area, city"
+            aria-invalid={Boolean(completeForm.formState.errors.address)}
+            className="h-11 rounded-xl border-border/80 bg-background"
+            {...completeForm.register('address')}
+          />
+          <FieldError message={completeForm.formState.errors.address?.message} />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="complete-photo">Photo URL (optional)</Label>
+          <Input
+            id="complete-photo"
+            type="url"
+            placeholder="https://example.com/photo.jpg"
+            aria-invalid={Boolean(completeForm.formState.errors.photoURL)}
+            className="h-11 rounded-xl border-border/80 bg-background"
+            {...completeForm.register('photoURL')}
+          />
+          <FieldError message={completeForm.formState.errors.photoURL?.message} />
+        </div>
+
+        <Button
+          type="submit"
+          size="lg"
+          disabled={submitting}
+          className="h-11 w-full rounded-xl text-sm font-semibold"
+        >
+          {submitting && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+          {submitting ? 'Completing setup…' : 'Complete registration'}
+        </Button>
+      </form>
     </div>
   );
 }

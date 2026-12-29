@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -38,12 +38,8 @@ type FormValues = z.infer<typeof schema>;
 
 export default function StoreSetupPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { managerApprovalStatus, refetchProfile } = useAuth();
-  const [coverFile, setCoverFile] = useState<File | null>(null);
-  const [coverPreview, setCoverPreview] = useState<string | null>(null);
-  const [removeCover, setRemoveCover] = useState(false);
-  const [coverError, setCoverError] = useState<string | null>(null);
-  const coverInputRef = useRef<HTMLInputElement>(null);
 
   const storeQuery = useQuery({
     queryKey: queryKeys.myStore,
@@ -73,6 +69,62 @@ export default function StoreSetupPage() {
     }
   }, [managerApprovalStatus, store, router]);
 
+  if (managerApprovalStatus !== 'approved') {
+    return <DetailSkeleton />;
+  }
+
+  if (storeQuery.isLoading) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <DetailSkeleton />
+      </div>
+    );
+  }
+
+  if (storeQuery.isError) {
+    return (
+      <EmptyState
+        icon={StoreIcon}
+        title="Could not load your store"
+        description="Please check your connection and try again."
+        action={
+          <Button type="button" onClick={() => void storeQuery.refetch()} className="rounded-xl">
+            Try again
+          </Button>
+        }
+      />
+    );
+  }
+
+  return (
+    <StoreSetupForm
+      key={store?._id ?? 'new-store'}
+      store={store}
+      rejected={rejected}
+      onSaved={async () => {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.myStore });
+        await refetchProfile();
+        router.replace('/dashboard/manager');
+      }}
+    />
+  );
+}
+
+function StoreSetupForm({
+  store,
+  rejected,
+  onSaved,
+}: {
+  store: Store | null;
+  rejected: boolean;
+  onSaved: () => Promise<void>;
+}) {
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [coverPreview, setCoverPreview] = useState<string | null>(null);
+  const [removeCover, setRemoveCover] = useState(false);
+  const [coverError, setCoverError] = useState<string | null>(null);
+  const coverInputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     return () => {
       if (coverPreview) URL.revokeObjectURL(coverPreview);
@@ -82,23 +134,16 @@ export default function StoreSetupPage() {
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', description: '', address: '', phone: '' },
+    defaultValues: {
+      name: store?.name ?? '',
+      description: store?.description ?? '',
+      address: store?.address ?? '',
+      phone: store?.phone ?? '',
+    },
   });
-
-  useEffect(() => {
-    if (store && store.approvalStatus === 'rejected') {
-      reset({
-        name: store.name ?? '',
-        description: store.description ?? '',
-        address: store.address ?? '',
-        phone: store.phone ?? '',
-      });
-    }
-  }, [store, reset]);
 
   const clearCover = () => {
     setCoverFile(null);
@@ -148,39 +193,11 @@ export default function StoreSetupPage() {
         await api.post<ApiEnvelope<Store>>('/stores/my-store', form);
         toast.success('Store submitted for approval');
       }
-      await refetchProfile();
-      router.replace('/dashboard/manager');
+      await onSaved();
     } catch (error) {
       toast.error(getApiError(error, 'Could not save your store. Please try again.'));
     }
   };
-
-  if (managerApprovalStatus !== 'approved') {
-    return <DetailSkeleton />;
-  }
-
-  if (storeQuery.isLoading) {
-    return (
-      <div className="mx-auto max-w-2xl">
-        <DetailSkeleton />
-      </div>
-    );
-  }
-
-  if (storeQuery.isError) {
-    return (
-      <EmptyState
-        icon={StoreIcon}
-        title="Could not load your store"
-        description="Please check your connection and try again."
-        action={
-          <Button type="button" onClick={() => void storeQuery.refetch()} className="rounded-xl">
-            Try again
-          </Button>
-        }
-      />
-    );
-  }
 
   const busy = isSubmitting;
 

@@ -217,8 +217,8 @@ export default function CartPage() {
         </p>
       </div>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="space-y-4">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-4">
           {groups.map((group) => (
             <div key={group.storeId} className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
@@ -235,7 +235,7 @@ export default function CartPage() {
               <div className="divide-y divide-border/60">
                 {group.items.map(renderItem)}
               </div>
-              <div className="flex items-center justify-between border-t border-border/60 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 px-4 py-3">
                 <Link
                   href="/shop"
                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary transition-colors hover:text-primary/80"
@@ -257,7 +257,7 @@ export default function CartPage() {
             <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-card text-primary">
               <Truck className="size-4.5" aria-hidden="true" />
             </span>
-            <div>
+            <div className="min-w-0">
               <p className="text-sm font-semibold text-foreground">Standard delivery in 30 minutes</p>
               <p className="text-xs text-muted-foreground">
                 Flat ৳60 delivery charge per order · Secure payment through SSLCommerz.
@@ -266,7 +266,7 @@ export default function CartPage() {
           </div>
         </div>
 
-        <aside className="rounded-2xl border border-border/80 bg-card p-5 shadow-sm lg:sticky lg:top-24">
+        <aside className="min-w-0 rounded-2xl border border-border/80 bg-card p-5 shadow-sm lg:sticky lg:top-24">
           <h2 className="text-lg font-bold text-foreground">Order Summary</h2>
           <dl className="mt-4 space-y-2.5 text-sm">
             <div className="flex items-center justify-between">

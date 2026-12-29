@@ -262,9 +262,13 @@ export default function CheckoutPage() {
                   autoComplete="tel"
                   placeholder="01XXXXXXXXX"
                   aria-invalid={Boolean(errors.contactNumber)}
+                  aria-describedby="contactNumber-hint"
                   className="h-11 rounded-xl border-border/80 bg-background"
                   {...register('contactNumber')}
                 />
+                <p id="contactNumber-hint" className="text-xs text-muted-foreground">
+                  11 digits, starting with 01. Example: 01712345678.
+                </p>
                 {errors.contactNumber && (
                   <p role="alert" className="text-xs font-medium text-destructive">
                     {errors.contactNumber.message}
@@ -279,9 +283,13 @@ export default function CheckoutPage() {
                   autoComplete="street-address"
                   placeholder="House, road, area, city"
                   aria-invalid={Boolean(errors.deliveryAddress)}
+                  aria-describedby="deliveryAddress-hint"
                   className="h-11 rounded-xl border-border/80 bg-background"
                   {...register('deliveryAddress')}
                 />
+                <p id="deliveryAddress-hint" className="text-xs text-muted-foreground">
+                  Include house, road, area and city. At least 5 characters.
+                </p>
                 {errors.deliveryAddress && (
                   <p role="alert" className="text-xs font-medium text-destructive">
                     {errors.deliveryAddress.message}

@@ -6,9 +6,10 @@ type LogoProps = {
   variant?: 'default' | 'light';
   className?: string;
   href?: string;
+  hideTextOnMobile?: boolean;
 };
 
-export default function Logo({ variant = 'default', className, href = '/' }: LogoProps) {
+export default function Logo({ variant = 'default', className, href = '/', hideTextOnMobile = false }: LogoProps) {
   return (
     <Link
       href={href}
@@ -29,7 +30,7 @@ export default function Logo({ variant = 'default', className, href = '/' }: Log
       >
         <Sprout className="size-5" aria-hidden="true" />
       </span>
-      <span className="text-xl leading-none">GreenBasket</span>
+      <span className={cn('text-xl leading-none', hideTextOnMobile && 'hidden sm:inline')}>GreenBasket</span>
     </Link>
   );
 }

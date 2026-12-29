@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Loader2, Save, Upload } from 'lucide-react';
+import { Loader2, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import api, { getApiError } from '@/lib/axiosInstance';
 import { queryKeys } from '@/lib/queryKeys';
@@ -45,6 +45,11 @@ type EditProductDialogProps = {
 };
 
 export default function EditProductDialog({ product, open, onOpenChange }: EditProductDialogProps) {
+  if (!open || !product) return null;
+  return <EditProductForm key={product._id} product={product} onClose={() => onOpenChange(false)} />;
+}
+
+function EditProductForm({ product, onClose }: { product: Product; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -53,38 +58,21 @@ export default function EditProductDialog({ product, open, onOpenChange }: EditP
     register,
     handleSubmit,
     control,
-    reset,
     formState: { errors, isSubmitting },
   } = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
     defaultValues: {
-      name: '',
-      category: 'Vegetables',
-      description: '',
-      unit: '',
-      regularPrice: '',
-      discount: '0',
-      stock: '',
+      name: product.name ?? '',
+      category: (CATEGORIES as readonly string[]).includes(product.category)
+        ? (product.category as ProductFormValues['category'])
+        : 'Others',
+      description: product.description ?? '',
+      unit: product.unit ?? '',
+      regularPrice: String(product.regularPrice ?? ''),
+      discount: String(discountFromPrices(product.regularPrice, product.discountedPrice)),
+      stock: String(product.stock ?? ''),
     },
   });
-
-  useEffect(() => {
-    if (open && product) {
-      setImageFile(null);
-      setPreviewUrl(null);
-      reset({
-        name: product.name ?? '',
-        category: (CATEGORIES as readonly string[]).includes(product.category)
-          ? (product.category as ProductFormValues['category'])
-          : 'Others',
-        description: product.description ?? '',
-        unit: product.unit ?? '',
-        regularPrice: String(product.regularPrice ?? ''),
-        discount: String(discountFromPrices(product.regularPrice, product.discountedPrice)),
-        stock: String(product.stock ?? ''),
-      });
-    }
-  }, [open, product, reset]);
 
   useEffect(() => {
     return () => {
@@ -98,7 +86,6 @@ export default function EditProductDialog({ product, open, onOpenChange }: EditP
 
   const mutation = useMutation({
     mutationFn: async (values: ProductFormValues) => {
-      if (!product) throw new Error('No product selected');
       const form = buildProductFormData(values);
       if (imageFile) form.append('image', imageFile);
       const response = await api.patch<ApiEnvelope<Product>>(`/products/${product._id}`, form);
@@ -108,7 +95,7 @@ export default function EditProductDialog({ product, open, onOpenChange }: EditP
       toast.success('Product updated');
       queryClient.invalidateQueries({ queryKey: queryKeys.products });
       queryClient.invalidateQueries({ queryKey: queryKeys.analyticsManager });
-      onOpenChange(false);
+      onClose();
     },
     onError: (error) => {
       toast.error(getApiError(error, 'Could not update this product'));
@@ -129,11 +116,11 @@ export default function EditProductDialog({ product, open, onOpenChange }: EditP
     setPreviewUrl(URL.createObjectURL(file));
   };
 
-  const shownImage = previewUrl ?? product?.image ?? null;
+  const shownImage = previewUrl ?? product.image ?? null;
   const busy = isSubmitting || mutation.isPending;
 
   return (
-    <Dialog open={open} onOpenChange={(next) => (!busy ? onOpenChange(next) : undefined)}>
+    <Dialog open onOpenChange={(next) => (!busy ? (next ? undefined : onClose()) : undefined)}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Edit product</DialogTitle>
@@ -145,7 +132,7 @@ export default function EditProductDialog({ product, open, onOpenChange }: EditP
             <div className="relative size-20 shrink-0 overflow-hidden rounded-xl border border-border/80 bg-muted">
               {shownImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={shownImage} alt={product?.name ?? 'Product preview'} className="size-full object-cover" />
+                <img src={shownImage} alt={product.name ?? 'Product preview'} className="size-full object-cover" />
               ) : (
                 <span className="flex size-full items-center justify-center text-[11px] text-muted-foreground">No image</span>
               )}
@@ -298,7 +285,7 @@ export default function EditProductDialog({ product, open, onOpenChange }: EditP
           )}
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy} className="rounded-xl">
+            <Button type="button" variant="outline" onClick={onClose} disabled={busy} className="rounded-xl">
               Cancel
             </Button>
             <Button type="submit" disabled={busy} className="rounded-xl">

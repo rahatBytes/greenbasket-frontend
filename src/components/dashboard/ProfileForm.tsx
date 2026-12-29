@@ -33,6 +33,13 @@ type FormValues = z.infer<typeof schema>;
 
 export default function ProfileForm() {
   const { profile } = useAuth();
+  if (!profile) {
+    return <div className="h-96 max-w-2xl animate-pulse rounded-2xl bg-muted" aria-hidden="true" />;
+  }
+  return <ProfileFormFields profile={profile} />;
+}
+
+function ProfileFormFields({ profile }: { profile: UserProfile }) {
   const queryClient = useQueryClient();
   const [formError, setFormError] = useState<string | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -55,16 +62,6 @@ export default function ProfileForm() {
       address: profile?.address ?? '',
     },
   });
-
-  useEffect(() => {
-    if (profile) {
-      reset({
-        name: profile.name ?? '',
-        phone: profile.phone ?? '',
-        address: profile.address ?? '',
-      });
-    }
-  }, [profile, reset]);
 
   useEffect(() => {
     return () => {

@@ -53,7 +53,7 @@ export default function ManagerOrdersPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { managerApprovalStatus, store } = useAuth();
-  const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'paid_pending' | OrderStatus>('all');
   const [page, setPage] = useState(1);
   const [detailOrder, setDetailOrder] = useState<Order | null>(null);
   const [selectedNext, setSelectedNext] = useState<{ orderId: string; value: OrderStatus } | null>(null);
@@ -79,8 +79,23 @@ export default function ManagerOrdersPage() {
   const params = {
     page,
     limit: LIMIT,
-    ...(statusFilter !== 'all' ? { status: statusFilter } : {}),
+    ...(statusFilter === 'paid_pending'
+      ? { needsConfirmation: 'true' }
+      : statusFilter !== 'all'
+        ? { status: statusFilter }
+        : {}),
   };
+
+  const paidPendingQuery = useQuery({
+    queryKey: queryKeys.storeOrders({ page: 1, limit: 1, needsConfirmation: 'true', scope: 'count' }),
+    queryFn: async () => {
+      const response = await api.get<ApiEnvelope<Order[]>>('/orders/store-orders', {
+        params: { page: 1, limit: 1, needsConfirmation: 'true' },
+      });
+      return response.data.meta?.total ?? 0;
+    },
+    enabled: storeApproved,
+  });
 
   const ordersQuery = useQuery({
     queryKey: queryKeys.storeOrders(params),
@@ -121,7 +136,7 @@ export default function ManagerOrdersPage() {
   const meta = ordersQuery.data?.meta ?? { page, limit: LIMIT, total: 0, totalPages: 1 };
 
   const handleFilterChange = (value: string) => {
-    setStatusFilter(value as 'all' | OrderStatus);
+    setStatusFilter(value as 'all' | 'paid_pending' | OrderStatus);
     setPage(1);
   };
 
@@ -148,15 +163,39 @@ export default function ManagerOrdersPage() {
           <Button
             type="button"
             variant="outline"
-            onClick={() => void ordersQuery.refetch()}
-            disabled={ordersQuery.isFetching}
+            onClick={() => {
+              void ordersQuery.refetch();
+              void paidPendingQuery.refetch();
+            }}
+            disabled={ordersQuery.isFetching || paidPendingQuery.isFetching}
             className="h-10 rounded-xl"
           >
-            <RefreshCw className={cn('size-4', ordersQuery.isFetching && 'animate-spin')} aria-hidden="true" />
+            <RefreshCw
+              className={cn('size-4', (ordersQuery.isFetching || paidPendingQuery.isFetching) && 'animate-spin')}
+              aria-hidden="true"
+            />
             Refresh
           </Button>
         }
       />
+
+      {(paidPendingQuery.data ?? 0) > 0 && statusFilter !== 'paid_pending' && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">
+          <p className="text-sm font-medium text-foreground">
+            <span className="font-bold">{paidPendingQuery.data}</span> paid{' '}
+            {(paidPendingQuery.data ?? 0) === 1 ? 'order needs' : 'orders need'} confirmation.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => handleFilterChange('paid_pending')}
+            className="rounded-lg"
+          >
+            Show paid orders
+          </Button>
+        </div>
+      )}
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -169,6 +208,7 @@ export default function ManagerOrdersPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="paid_pending">Paid — needs confirmation</SelectItem>
               {ORDER_STATUSES.map((status) => (
                 <SelectItem key={status} value={status}>
                   {ORDER_STATUS_LABEL[status]}
@@ -204,11 +244,19 @@ export default function ManagerOrdersPage() {
       ) : orders.length === 0 ? (
         <EmptyState
           icon={ClipboardList}
-          title={statusFilter === 'all' ? 'No orders yet' : `No ${ORDER_STATUS_LABEL[statusFilter].toLowerCase()} orders`}
+          title={
+            statusFilter === 'all'
+              ? 'No orders yet'
+              : statusFilter === 'paid_pending'
+                ? 'No paid orders need confirmation'
+                : `No ${ORDER_STATUS_LABEL[statusFilter].toLowerCase()} orders`
+          }
           description={
             statusFilter === 'all'
               ? 'When customers buy your products, their orders will show up here.'
-              : 'Try a different status filter to see your other orders.'
+              : statusFilter === 'paid_pending'
+                ? 'Every paid order has been confirmed or moved forward.'
+                : 'Try a different status filter to see your other orders.'
           }
           action={
             statusFilter === 'all' ? undefined : (
@@ -224,16 +272,28 @@ export default function ManagerOrdersPage() {
             {orders.map((order) => {
               const transitions = ALLOWED_TRANSITIONS[order.orderStatus] ?? [];
               const needsPayment = transitions.includes('confirmed') && order.paymentStatus !== 'Paid';
+              const needsConfirmation = order.orderStatus === 'pending' && order.paymentStatus === 'Paid';
               const itemCount = order.items.reduce((sum, item) => sum + item.quantity, 0);
               const selectValue = selectedNext?.orderId === order._id ? selectedNext.value : '';
               return (
-                <article key={order._id} className="rounded-2xl border border-border/80 bg-card p-4 shadow-sm sm:p-5">
+                <article
+                  key={order._id}
+                  className={cn(
+                    'rounded-2xl border border-border/80 bg-card p-4 shadow-sm sm:p-5',
+                    needsConfirmation && 'border-amber-500/50 ring-1 ring-amber-500/25'
+                  )}
+                >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="font-mono text-sm font-bold text-foreground">{order.orderNumber}</h2>
                         <StatusBadge value={order.orderStatus} kind="order" />
                         <StatusBadge value={order.paymentStatus} kind="payment" />
+                        {needsConfirmation && (
+                          <span className="inline-flex items-center rounded-full border border-amber-500/30 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                            Paid — needs confirmation
+                          </span>
+                        )}
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
                         Placed {formatDateTime(order.createdAt)} · Txn{' '}

@@ -58,6 +58,7 @@ export default function ProductImage({
           src={source}
           alt={alt}
           loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : 'auto'}
           decoding="async"
           className={cn('absolute inset-0 size-full', className)}
           onError={() => setFailedSrc(source)}
@@ -86,6 +87,7 @@ export default function ProductImage({
         width={width ?? 200}
         height={height ?? 200}
         loading={priority ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : 'auto'}
         decoding="async"
         className={className}
         onError={() => setFailedSrc(source)}

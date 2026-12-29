@@ -1,33 +1,25 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import {
   AlertTriangle,
-  ImagePlus,
-  Loader2,
   Mail,
   MapPin,
   Package,
   Pencil,
   Phone,
   Plus,
-  Save,
   Store as StoreIcon,
   Trash2,
-  Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import api, { getApiError } from '@/lib/axiosInstance';
 import { queryKeys } from '@/lib/queryKeys';
 import { LOW_STOCK_MAX } from '@/lib/constants';
 import { formatBDT } from '@/lib/format';
-import { validateImageFile } from '@/lib/imageUpload';
 import { useAuth } from '@/hooks/useAuth';
 import PageHeader from '@/components/dashboard/PageHeader';
 import StatusBadge from '@/components/common/StatusBadge';
@@ -36,19 +28,9 @@ import ConfirmDialog from '@/components/common/ConfirmDialog';
 import ProductImage from '@/components/common/ProductImage';
 import Pagination from '@/components/common/Pagination';
 import EditProductDialog from '@/components/manager/EditProductDialog';
+import StoreEditDialog from '@/components/manager/StoreEditDialog';
 import { DetailSkeleton, TableSkeleton } from '@/components/common/SkeletonLoader';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import {
   Table,
   TableBody,
@@ -62,31 +44,12 @@ import { cn } from '@/lib/utils';
 
 const LIMIT = 12;
 
-const storeSchema = z.object({
-  name: z.string().trim().min(2, 'Store name must be at least 2 characters').max(120, 'Store name is too long'),
-  description: z.string().trim().max(1000, 'Description is too long'),
-  address: z.string().trim().max(300, 'Address is too long'),
-  phone: z
-    .string()
-    .trim()
-    .refine((value) => value === '' || /^[0-9+\-\s]{6,20}$/.test(value), {
-      message: 'Use digits, spaces, + or - only (6–20 characters)',
-    }),
-});
-
-type StoreFormValues = z.infer<typeof storeSchema>;
-
 export default function MyStorePage() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { managerApprovalStatus, store, refetchProfile } = useAuth();
   const [page, setPage] = useState(1);
   const [storeDialogOpen, setStoreDialogOpen] = useState(false);
-  const [storeImageFile, setStoreImageFile] = useState<File | null>(null);
-  const [storePreview, setStorePreview] = useState<string | null>(null);
-  const [storeRemoveCover, setStoreRemoveCover] = useState(false);
-  const [storeImageError, setStoreImageError] = useState<string | null>(null);
-  const storeFileInputRef = useRef<HTMLInputElement>(null);
   const [editProduct, setEditProduct] = useState<Product | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
 
@@ -130,88 +93,7 @@ export default function MyStorePage() {
   });
 
   const storeDetails = storeQuery.data ?? null;
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm<StoreFormValues>({
-    resolver: zodResolver(storeSchema),
-    defaultValues: { name: '', description: '', address: '', phone: '' },
-  });
-
-  useEffect(() => {
-    return () => {
-      if (storePreview) URL.revokeObjectURL(storePreview);
-    };
-  }, [storePreview]);
-
-  const clearStoreCoverState = () => {
-    setStoreImageFile(null);
-    setStorePreview(null);
-    setStoreRemoveCover(false);
-    setStoreImageError(null);
-    if (storeFileInputRef.current) storeFileInputRef.current.value = '';
-  };
-
-  const openStoreDialog = () => {
-    const current = storeDetails;
-    reset({
-      name: current?.name ?? '',
-      description: current?.description ?? '',
-      address: current?.address ?? '',
-      phone: current?.phone ?? '',
-    });
-    clearStoreCoverState();
-    setStoreDialogOpen(true);
-  };
-
-  const handleStoreCoverChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0] ?? null;
-    if (!file) return;
-    const problem = validateImageFile(file);
-    if (problem) {
-      setStoreImageError(problem);
-      toast.error(problem);
-      event.target.value = '';
-      return;
-    }
-    setStoreImageError(null);
-    setStoreRemoveCover(false);
-    setStoreImageFile(file);
-    setStorePreview(URL.createObjectURL(file));
-  };
-
-  const handleRemoveStoreCover = () => {
-    clearStoreCoverState();
-    setStoreRemoveCover(true);
-  };
-
-  const dialogCover = storePreview ?? (storeRemoveCover ? '' : (storeDetails?.coverImage ?? ''));
-
-  const updateStoreMutation = useMutation({
-    mutationFn: async (values: StoreFormValues) => {
-      const form = new FormData();
-      form.append('name', values.name.trim());
-      form.append('description', values.description.trim());
-      form.append('address', values.address.trim());
-      form.append('phone', values.phone.trim());
-      if (storeImageFile) form.append('image', storeImageFile);
-      else if (storeRemoveCover) form.append('coverImage', '');
-      return (await api.patch<ApiEnvelope<Store>>('/stores/my-store', form)).data.data;
-    },
-    onSuccess: async () => {
-      toast.success('Store updated');
-      clearStoreCoverState();
-      setStoreDialogOpen(false);
-      queryClient.invalidateQueries({ queryKey: queryKeys.myStore });
-      await refetchProfile();
-    },
-    onError: (error) => {
-      toast.error(getApiError(error, 'Could not update your store'));
-    },
-  });
+  const openStoreDialog = () => setStoreDialogOpen(true);
 
   const deleteMutation = useMutation({
     mutationFn: async (productId: string) =>
@@ -234,12 +116,6 @@ export default function MyStorePage() {
   const products = productsQuery.data?.items ?? [];
   const meta: Meta = productsQuery.data?.meta ?? { page, limit: LIMIT, total: 0, totalPages: 1 };
   const shownStore = storeDetails;
-  const storeBusy = isSubmitting || updateStoreMutation.isPending;
-  const closeStoreDialog = () => {
-    if (storeBusy) return;
-    setStoreDialogOpen(false);
-    clearStoreCoverState();
-  };
 
   return (
     <div>
@@ -463,155 +339,14 @@ export default function MyStorePage() {
         )}
       </section>
 
-      <Dialog open={storeDialogOpen} onOpenChange={(open) => (open ? setStoreDialogOpen(true) : closeStoreDialog())}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Edit store</DialogTitle>
-            <DialogDescription>Update your store details shown to customers.</DialogDescription>
-          </DialogHeader>
-          <form
-            onSubmit={handleSubmit((values) => updateStoreMutation.mutate(values))}
-            noValidate
-            className="space-y-4 py-1"
-          >
-            <div className="space-y-1.5">
-              <Label htmlFor="my-store-name">Store name</Label>
-              <Input
-                id="my-store-name"
-                aria-invalid={Boolean(errors.name)}
-                className="h-10 rounded-xl border-border/80 bg-background"
-                {...register('name')}
-              />
-              {errors.name && <p role="alert" className="text-xs font-medium text-destructive">{errors.name.message}</p>}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="my-store-description">Description</Label>
-              <Textarea
-                id="my-store-description"
-                rows={3}
-                aria-invalid={Boolean(errors.description)}
-                className="rounded-xl border-border/80 bg-background"
-                {...register('description')}
-              />
-              {errors.description && (
-                <p role="alert" className="text-xs font-medium text-destructive">{errors.description.message}</p>
-              )}
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="my-store-address">Address</Label>
-                <Input
-                  id="my-store-address"
-                  className="h-10 rounded-xl border-border/80 bg-background"
-                  {...register('address')}
-                />
-                {errors.address && <p role="alert" className="text-xs font-medium text-destructive">{errors.address.message}</p>}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="my-store-phone">Phone</Label>
-                <Input
-                  id="my-store-phone"
-                  type="tel"
-                  className="h-10 rounded-xl border-border/80 bg-background"
-                  {...register('phone')}
-                />
-                {errors.phone && <p role="alert" className="text-xs font-medium text-destructive">{errors.phone.message}</p>}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="my-store-cover">Cover image</Label>
-              <input
-                ref={storeFileInputRef}
-                id="my-store-cover"
-                type="file"
-                accept="image/*"
-                onChange={handleStoreCoverChange}
-                disabled={storeBusy}
-                className="sr-only"
-              />
-              <div className="overflow-hidden rounded-xl border border-border/80 bg-muted/40">
-                {dialogCover ? (
-                  <div className="relative h-32 w-full">
-                    <ProductImage
-                      src={dialogCover}
-                      alt="Store cover preview"
-                      sizes="(max-width: 640px) 100vw, 512px"
-                      className="object-cover"
-                    />
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => storeFileInputRef.current?.click()}
-                    disabled={storeBusy}
-                    className="flex h-32 w-full flex-col items-center justify-center gap-1 border-2 border-dashed border-transparent text-center transition-colors hover:border-primary/40 hover:bg-secondary/40"
-                  >
-                    <ImagePlus className="size-6 text-muted-foreground" aria-hidden="true" />
-                    <span className="text-sm font-semibold text-foreground">Upload cover image</span>
-                    <span className="text-[11px] text-muted-foreground">JPG, PNG or WebP · up to 5 MB</span>
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={storeBusy}
-                  onClick={() => storeFileInputRef.current?.click()}
-                  className="h-9 rounded-lg"
-                >
-                  <Upload className="size-3.5" aria-hidden="true" />
-                  {dialogCover ? 'Change cover' : 'Choose image'}
-                </Button>
-                {dialogCover && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={storeBusy}
-                    onClick={handleRemoveStoreCover}
-                    className="h-9 rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive"
-                  >
-                    <Trash2 className="size-3.5" aria-hidden="true" />
-                    Remove
-                  </Button>
-                )}
-              </div>
-              {storeImageError ? (
-                <p role="alert" className="text-xs font-medium text-destructive">
-                  {storeImageError}
-                </p>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  {storeImageFile
-                    ? `Selected: ${storeImageFile.name} — save changes to upload it.`
-                    : 'Upload a cover image customers see on your store. Leave empty to use the default cover.'}
-                </p>
-              )}
-            </div>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={closeStoreDialog}
-                disabled={storeBusy}
-                className="rounded-xl"
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={storeBusy} className="rounded-xl">
-                {storeBusy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Save className="size-4" aria-hidden="true" />}
-                {storeBusy ? 'Saving…' : 'Save changes'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+      {shownStore && (
+        <StoreEditDialog
+          open={storeDialogOpen}
+          store={shownStore}
+          onOpenChange={setStoreDialogOpen}
+          onRefetchProfile={refetchProfile}
+        />
+      )}
 
       <EditProductDialog
         product={editProduct}

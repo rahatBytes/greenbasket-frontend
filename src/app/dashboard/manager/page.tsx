@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
+  ArrowRight,
   BarChart3,
   CheckCircle2,
   ClipboardList,
@@ -21,7 +23,6 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { toast } from 'sonner';
 import api from '@/lib/axiosInstance';
 import { queryKeys } from '@/lib/queryKeys';
@@ -41,13 +42,10 @@ import { cn } from '@/lib/utils';
 
 type KpiTone = 'primary' | 'lime' | 'orange' | 'sky' | 'violet' | 'rose' | 'amber' | 'teal';
 
-const CHART_TOOLTIP_STYLE = {
-  backgroundColor: 'var(--card)',
-  border: '1px solid var(--border)',
-  borderRadius: 12,
-  fontSize: 12,
-  color: 'var(--foreground)',
-};
+const RevenueBarChart = dynamic(() => import('@/components/dashboard/RevenueBarChart'), {
+  ssr: false,
+  loading: () => <div className="h-64 w-full animate-pulse rounded-xl bg-muted" aria-hidden="true" />,
+});
 
 export default function ManagerOverviewPage() {
   const router = useRouter();
@@ -176,7 +174,7 @@ export default function ManagerOverviewPage() {
   const cards: { label: string; value: string; icon: LucideIcon; tone: KpiTone; hint?: string }[] = [
     { label: 'Total Sales', value: formatBDT(kpis?.totalSales ?? 0), icon: Wallet, tone: 'primary', hint: 'Delivered orders' },
     { label: 'Total Orders', value: formatNumber(kpis?.totalOrders ?? 0), icon: ClipboardList, tone: 'sky' },
-    { label: 'Pending Orders', value: formatNumber(kpis?.pendingOrders ?? 0), icon: Clock3, tone: 'amber', hint: 'Paid, ready to confirm' },
+    { label: 'New Paid Orders', value: formatNumber(kpis?.pendingOrders ?? 0), icon: Clock3, tone: 'amber', hint: 'Needs confirmation' },
     { label: 'Processing Orders', value: formatNumber(kpis?.processingOrders ?? 0), icon: Package, tone: 'violet' },
     { label: 'Delivered Orders', value: formatNumber(kpis?.deliveredOrders ?? 0), icon: PackageCheck, tone: 'teal' },
     { label: 'Cancelled Orders', value: formatNumber(kpis?.cancelledOrders ?? 0), icon: PackageX, tone: 'rose' },
@@ -213,6 +211,22 @@ export default function ManagerOverviewPage() {
           </Button>
         </div>
       </div>
+
+      {(kpis?.pendingOrders ?? 0) > 0 && (
+        <Link
+          href="/dashboard/manager/orders"
+          className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 transition-colors hover:bg-amber-500/15"
+        >
+          <p className="text-sm font-medium text-foreground">
+            <span className="font-bold">{kpis?.pendingOrders}</span> paid{' '}
+            {(kpis?.pendingOrders ?? 0) === 1 ? 'order needs' : 'orders need'} confirmation.
+          </p>
+          <span className="inline-flex items-center gap-1 text-sm font-semibold text-primary">
+            Review orders
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </span>
+        </Link>
+      )}
 
       {analyticsQuery.isLoading ? (
         <StatsSkeleton count={8} />
@@ -254,22 +268,7 @@ export default function ManagerOverviewPage() {
                 <p className="mt-0.5 text-xs text-muted-foreground">Your chart will appear after your first delivered order.</p>
               </div>
             ) : (
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={monthlySales} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
-                    <XAxis dataKey="month" tickLine={false} axisLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} />
-                    <YAxis tickLine={false} axisLine={false} tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }} tickFormatter={(value: number) => `৳${value}`} />
-                    <Tooltip
-                      cursor={{ fill: 'var(--muted)', opacity: 0.4 }}
-                      contentStyle={CHART_TOOLTIP_STYLE}
-                      formatter={(value) => [formatBDT(Number(value)), 'Sales']}
-                      labelStyle={{ color: 'var(--foreground)', fontWeight: 600 }}
-                    />
-                    <Bar dataKey="sales" fill="var(--primary)" radius={[8, 8, 0, 0]} maxBarSize={44} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              <RevenueBarChart data={monthlySales} xKey="month" yKey="sales" valueLabel="Sales" />
             )}
           </ChartCard>
         )}

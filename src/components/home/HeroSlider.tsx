@@ -103,10 +103,10 @@ export default function HeroSlider() {
                     <Leaf className="size-3.5" aria-hidden="true" />
                     {slide.badge}
                   </span>
-                  <h1 className="mt-5 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-foreground sm:text-5xl xl:text-[3.4rem]">
+                  <h2 className="mt-5 text-balance text-4xl font-extrabold leading-[1.08] tracking-tight text-foreground sm:text-5xl xl:text-[3.4rem]">
                     <span className="block text-primary">{slide.titleTop}</span>
                     <span className="block">{slide.titleBottom}</span>
-                  </h1>
+                  </h2>
                   <p className="mt-4 max-w-lg text-base leading-relaxed text-muted-foreground text-pretty sm:text-lg">
                     {slide.description}
                   </p>

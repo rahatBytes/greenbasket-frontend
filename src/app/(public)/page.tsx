@@ -14,6 +14,7 @@ export const metadata: Metadata = {
 export default function HomePage() {
   return (
     <>
+      <h1 className="sr-only">GreenBasket — fresh groceries delivered to your doorstep</h1>
       <HeroSlider />
       <FeaturedProducts />
       <SpecialOffers />
