@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -76,8 +76,7 @@ export default function CheckoutPage() {
   const {
     register,
     handleSubmit,
-    reset,
-    formState: { errors, isSubmitting, isDirty },
+    formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     mode: 'onTouched',
@@ -87,17 +86,14 @@ export default function CheckoutPage() {
       contactNumber: profile?.phone ?? '',
       deliveryAddress: profile?.address ?? '',
     },
+    // Sync profile prefill without reset(): reset() drops registered fields in
+    // react-hook-form 7.94, which left typed values out of validation.
+    values: {
+      customerName: profile?.name ?? '',
+      contactNumber: profile?.phone ?? '',
+      deliveryAddress: profile?.address ?? '',
+    },
   });
-
-  useEffect(() => {
-    if (profile && !isDirty) {
-      reset({
-        customerName: profile.name ?? '',
-        contactNumber: profile.phone ?? '',
-        deliveryAddress: profile.address ?? '',
-      });
-    }
-  }, [profile, isDirty, reset]);
 
   const methods = methodsQuery.data ?? [];
   const selectedMethod =
